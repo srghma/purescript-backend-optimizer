@@ -1,0 +1,9 @@
+import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Utils
+import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
+import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn.Json
+import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn.Sort
+import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Syntax
+import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Analysis
+import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Semantics
+import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Directives
+import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Directives.Defaults
