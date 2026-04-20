@@ -10,7 +10,7 @@ LEAN_OUT_DIR="${LEAN_OUT_DIR:-output-es-lean}"
 LEAN_BIN="$ROOT/.lake/build/bin/purescript-backend-optimizer"
 
 # Config
-MAX_MEM=8
+MAX_MEM=4
 TIMEOUT=180
 USE_HEAPTRACK=false
 SNAPSHOT_PATTERNS=()

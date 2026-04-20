@@ -2,7 +2,7 @@
 # Notice we removed `-e` here so the loop doesn't crash on minor command failures
 set -uo pipefail
 
-MAX_MEM_GB=8
+MAX_MEM_GB=4
 TIMEOUT_SEC=180
 USE_HEAPTRACK=false
 CMD=()
