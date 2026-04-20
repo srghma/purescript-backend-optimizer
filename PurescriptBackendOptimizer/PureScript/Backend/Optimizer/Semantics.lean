@@ -109,17 +109,28 @@ mutual
     | ExternAccessor (accessor : BackendAccessor)
     | ExternPrimOp (op : BackendOperator1)
 
+  inductive SemBranchContext where
+    | DistApp (arguments : Array BackendSemantics)
+    | DistUncurriedApp (arguments : Array BackendSemantics)
+    | DistAccessor (accessor : BackendAccessor)
+    | DistPrimOp1 (op : BackendOperator1)
+    | DistPrimOp2L (op : BackendOperator2) (rhs : BackendSemantics)
+    | DistPrimOp2R (lhs : BackendSemantics) (op : BackendOperator2)
+    | DistLet (macroEnv : SemEnv) (ident : Option PSIdent) (level : Level) (body : BackendExpr)
+    | MkFnNext (macroEnv : SemEnv) (ident : Option PSIdent) (level : Level) (body : BackendExpr)
+    | MkUncurriedAppRewrite (macroEnv : SemEnv) (spine : Array BackendSemantics)
+
   inductive BackendSemantics where
     | SemRef (ref : EvalRef) (spine : Array ExternSpine) (next : Unit → BackendSemantics)
     | SemLam (ident : Option PSIdent) (capturedEnv : SemEnv) (body : BackendExpr)
     | SemMkFn (fn : MkFnSem)
     | SemMkEffectFn (fn : MkFnSem)
-    | SemLet (ident : Option PSIdent) (value : BackendSemantics) (capturedEnv : SemEnv) (body : BackendExpr)
-    | SemLetRec (capturedEnv : SemEnv) (bindings : Array (PSIdent × BackendExpr)) (body : BackendExpr)
-    | SemEffectBind (ident : Option PSIdent) (value : BackendSemantics) (capturedEnv : SemEnv) (body : BackendExpr)
+    | SemLet (ident : Option PSIdent) (value : BackendSemantics) (capturedEnv : SemEnv) (body : BackendExpr) (ctxs : List SemBranchContext)
+    | SemLetRec (capturedEnv : SemEnv) (bindings : Array (PSIdent × BackendExpr)) (body : BackendExpr) (ctxs : List SemBranchContext)
+    | SemEffectBind (ident : Option PSIdent) (value : BackendSemantics) (capturedEnv : SemEnv) (body : BackendExpr) (ctxs : List SemBranchContext)
     | SemEffectPure (value : BackendSemantics)
     | SemEffectDefer (capturedEnv : SemEnv) (body : BackendExpr)
-    | SemBranch (branches : Array ((Unit → BackendSemantics) × (Unit → BackendSemantics))) (default : Unit → BackendSemantics)
+    | SemBranch (branches : Array ((Unit → BackendSemantics) × (Unit → BackendSemantics))) (default : Unit → BackendSemantics) (ctxs : List SemBranchContext)
     | SemAssocOp (op : Sum (Qualified PSIdent) BackendOperator2) (args : Array BackendSemantics)
     | NeutLocal (ident : Option PSIdent) (level : Level)
     | NeutVar (name : Qualified PSIdent)
@@ -136,10 +147,12 @@ mutual
     | NeutPrimOp (op : BackendOperator BackendSemantics)
     | NeutPrimEffect (effect : BackendEffect BackendSemantics)
     | NeutPrimUndefined
+    | NeutCurriedAppRewrite (capturedEnv : SemEnv) (fn : BackendSemantics) (acc : Array BackendSemantics) (remaining : Nat)
 end
 
 instance : Inhabited BackendSemantics := ⟨.NeutPrimUndefined⟩
 instance : Inhabited MkFnSem := ⟨.MkFnApplied .NeutPrimUndefined⟩
+instance : Inhabited SemBranchContext := ⟨.DistAccessor (.GetProp "")⟩
 
 abbrev ImplMap := Std.TreeMap (Qualified PSIdent) (BackendAnalysis × ExternImpl)
 
@@ -264,12 +277,6 @@ private def evalNumberNum (op : BackendOperatorNum) (a b : Float) : BackendSeman
 def evalUpdate (lhs : BackendSemantics) (props : Array (BackendProp BackendSemantics)) : BackendSemantics :=
   .NeutUpdate lhs props
 
-def evalBranches (branches : Array ((Unit → BackendSemantics) × (Unit → BackendSemantics))) (default : Unit → BackendSemantics) : BackendSemantics :=
-  if branches.isEmpty then default () else .SemBranch branches default
-
-def rewriteBranches (k : BackendSemantics → BackendSemantics) (sem : BackendSemantics) : BackendSemantics :=
-  k sem
-
 def floatLet (binding : BackendSemantics) (k : BackendSemantics → BackendSemantics) : BackendSemantics :=
   k binding
 
@@ -277,9 +284,44 @@ def makeLet (_ : Option PSIdent) (binding : BackendSemantics) (k : BackendSemant
   k binding
 
 def makeEffectBind (ident : Option PSIdent) (binding : BackendSemantics) (_ : BackendSemantics → BackendSemantics) : BackendSemantics :=
-  .SemEffectBind ident binding { currentModule := { name := "" }, locals := #[], directives := ∅ } default
+  .SemEffectBind ident binding { currentModule := { name := "" }, locals := #[], directives := ∅ } default []
 
 mutual
+
+partial def evalBranches (branches : Array ((Unit → BackendSemantics) × (Unit → BackendSemantics))) (default : Unit → BackendSemantics) : BackendSemantics :=
+  if branches.isEmpty then default () else .SemBranch branches default []
+
+partial def applySemBranchContext (leafEnv : Env) (ctx : SemBranchContext) (sem : BackendSemantics) : BackendSemantics :=
+  match ctx with
+  | .DistApp args => evalApp leafEnv sem args
+  | .DistUncurriedApp args => evalUncurriedApp leafEnv sem args
+  | .DistAccessor acc => evalAccessor leafEnv sem acc
+  | .DistPrimOp1 op => evalPrimOp leafEnv (.Op1 op sem)
+  | .DistPrimOp2L op rhs => evalPrimOp leafEnv (.Op2 op sem rhs)
+  | .DistPrimOp2R lhs op => evalPrimOp leafEnv (.Op2 op lhs sem)
+  | .DistLet macroEnv _ level body =>
+      let env := { leafEnv with currentModule := macroEnv.currentModule, locals := macroEnv.locals, directives := macroEnv.directives }
+      let env' := bindLocal env (.One sem)
+      eval env' body
+  | .MkFnNext macroEnv ident level body =>
+      let env := { leafEnv with currentModule := macroEnv.currentModule, locals := macroEnv.locals, directives := macroEnv.directives }
+      let env' := bindLocal env (.One sem)
+      .SemMkFn (.MkFnNext ident env'.toSemEnv body)
+  | .MkUncurriedAppRewrite macroEnv spine =>
+      let env := { leafEnv with currentModule := macroEnv.currentModule, locals := macroEnv.locals, directives := macroEnv.directives }
+      mkUncurriedAppRewrite env sem spine.size
+
+partial def rewriteBranches (leafEnv : Env) (ctx : SemBranchContext) (sem : BackendSemantics) : BackendSemantics :=
+  match sem with
+  | .SemLet ident val captured body ctxs =>
+      .SemLet ident val captured body (ctxs ++ [ctx])
+  | .SemLetRec captured bindings body ctxs =>
+      .SemLetRec captured bindings body (ctxs ++ [ctx])
+  | .SemBranch branches default ctxs =>
+      .SemBranch branches default (ctxs ++ [ctx])
+  | .SemEffectBind ident val captured body ctxs =>
+      .SemEffectBind ident val captured body (ctxs ++ [ctx])
+  | _ => applySemBranchContext leafEnv ctx sem
 
 partial def evalRefSpine (env : Env) (ref : EvalRef) (spine : Array ExternSpine)
     (next : Unit → BackendSemantics) : ExternSpine → BackendSemantics
@@ -374,16 +416,16 @@ partial def evalMkFn (env : Env) (n : Nat) (sem : BackendSemantics) : MkFnSem :=
 partial def evalUncurriedApp (env : Env) (hd : BackendSemantics) (spine : Array BackendSemantics) : BackendSemantics :=
   match hd with
   | .SemMkFn mk => evalUncurriedBeta env .NeutUncurriedApp mk spine
-  | .SemLet ident val captured body =>
-      .SemLet ident val captured body
+  | .SemLet ident val captured body ctxs =>
+      rewriteBranches env (.DistUncurriedApp spine) hd
   | .NeutFail err => .NeutFail err
   | _ => .NeutUncurriedApp hd spine
 
 partial def evalUncurriedEffectApp (env : Env) (hd : BackendSemantics) (spine : Array BackendSemantics) : BackendSemantics :=
   match hd with
   | .SemMkEffectFn mk => evalUncurriedBeta env .NeutUncurriedEffectApp mk spine
-  | .SemLet ident val captured body =>
-      .SemLet ident val captured body
+  | .SemLet ident val captured body ctxs =>
+      rewriteBranches env (.DistUncurriedApp spine) hd
   | .NeutFail err => .NeutFail err
   | _ => .NeutUncurriedEffectApp hd spine
 
@@ -618,7 +660,7 @@ partial def evalApp (env : Env) (hd : BackendSemantics) (spine : Array BackendSe
             makeLet none arg fun nextArg =>
               let env' := bindLocal (env.withSemEnv captured) (.One nextArg)
               evalApp env' (eval env' body) rest.toArray
-        | .SemLet ident value captured body =>
+        | .SemLet ident value captured body ctxs =>
             let shouldInline :=
               match value with
               | .SemRef _ #[] _ => true
@@ -630,7 +672,7 @@ partial def evalApp (env : Env) (hd : BackendSemantics) (spine : Array BackendSe
               let env' := bindLocal (env.withSemEnv captured) (.One value)
               evalApp env' (eval env' body) spine
             else
-              .SemLet ident value captured body
+              rewriteBranches env (.DistApp #[arg]) hd
         | .SemRef ref prev next =>
             let nextHd := evalRef env ref prev (.ExternApp #[arg]) next
             evalApp env nextHd rest.toArray
@@ -647,7 +689,7 @@ partial def eval (env : Env) (expr : BackendExpr) : BackendSemantics :=
         | .RewriteUncurry ident _ args binding body =>
             let newFn := .SemMkFn (mkFnFromArgs env args binding)
             let env' := bindLocal env (.One (mkUncurriedAppRewrite env newFn args.size))
-            .SemLet ident newFn env.toSemEnv body
+            .SemLet ident newFn env.toSemEnv body []
         | .RewriteStop qual => .NeutStop qual
         | .RewriteUnpackOp _ _ op body =>
             match op with
@@ -684,21 +726,21 @@ partial def eval (env : Env) (expr : BackendExpr) : BackendSemantics :=
                       makeLet none (eval env expr) fun val =>
                         goData tail (acc.push (field, val))
                 goData fields.toList #[]
-        | .RewriteDistBranchesLet _ _ branches deflt body =>
-            rewriteBranches (fun sem => eval (bindLocal env (.One sem)) body) <|
+        | .RewriteDistBranchesLet ident level branches deflt body =>
+            rewriteBranches env (.DistLet env.toSemEnv ident level body) <|
               evalBranches
                 (branches.map fun pair => ((fun _ => eval env pair.fst), (fun _ => eval env pair.snd)))
                 (fun _ => eval env deflt)
         | .RewriteDistBranchesOp branches deflt op =>
-            let dist : BackendSemantics → BackendSemantics :=
+            let dist : SemBranchContext :=
               match op with
-              | .DistApp spine => fun sem => evalApp env sem (spine.map (eval env))
-              | .DistUncurriedApp spine => fun sem => evalUncurriedApp env sem (spine.map (eval env))
-              | .DistAccessor acc => fun sem => evalAccessor env sem acc
-              | .DistPrimOp1 op1 => fun sem => evalPrimOp env (.Op1 op1 sem)
-              | .DistPrimOp2L op2 rhs => fun sem => evalPrimOp env (.Op2 op2 sem (eval env rhs))
-              | .DistPrimOp2R lhs op2 => fun sem => evalPrimOp env (.Op2 op2 (eval env lhs) sem)
-            rewriteBranches dist <|
+              | .DistApp spine => .DistApp (spine.map (eval env))
+              | .DistUncurriedApp spine => .DistUncurriedApp (spine.map (eval env))
+              | .DistAccessor acc => .DistAccessor acc
+              | .DistPrimOp1 op1 => .DistPrimOp1 op1
+              | .DistPrimOp2L op2 rhs => .DistPrimOp2L op2 (eval env rhs)
+              | .DistPrimOp2R lhs op2 => .DistPrimOp2R (eval env lhs) op2
+            rewriteBranches env dist <|
               evalBranches
                 (branches.map fun pair => ((fun _ => eval env pair.fst), (fun _ => eval env pair.snd)))
                 (fun _ => eval env deflt)
@@ -784,11 +826,11 @@ partial def eval (env : Env) (expr : BackendExpr) : BackendSemantics :=
               let env' := bindLocal env (.One value')
               eval env' body
             else
-              .SemLet ident value' env.toSemEnv body
+              .SemLet ident value' env.toSemEnv body []
         | .LetRec _ bindings body =>
-            .SemLetRec env.toSemEnv bindings body
+            .SemLetRec env.toSemEnv bindings body []
         | .EffectBind ident _ value body =>
-            .SemEffectBind ident (eval env value) env.toSemEnv body
+            .SemEffectBind ident (eval env value) env.toSemEnv body []
         | .EffectPure value => .SemEffectPure (eval env value)
         | .EffectDefer value => .SemEffectDefer env.toSemEnv (.ExprSyntax default (.EffectDefer value))
         | .Branch branches default =>
@@ -827,21 +869,32 @@ def build (ctx : Ctx) (expr : BackendSyntax BackendExpr) : BackendExpr :=
 partial def quote (env : Env) (ctx : Ctx) (sem : BackendSemantics) : BackendExpr :=
   match sem with
   | .SemRef ref spine _ => quote env ctx (neutralSpine (evalEvalRef ref) spine)
-  | .SemLet ident value captured body =>
+  | .SemLet ident value captured body ctxs =>
       let ctx' := purely ctx
       let (level, ctx'') := nextLevel ctx'
       let env' := bindLocal (env.withSemEnv captured) (.One (.NeutLocal ident level))
-      build ctx (.Let ident level (quote env ctx' value) (quote env' ctx'' (eval env' body)))
-  | .SemEffectBind ident value captured body =>
+      let semBody := ctxs.foldl (fun s c => applySemBranchContext env' c s) (eval env' body)
+      build ctx (.Let ident level (quote env ctx' value) (quote env' ctx'' semBody))
+  | .SemLetRec captured bindings body ctxs =>
+      let ctx' := purely ctx
+      let (level, ctx'') := nextLevel ctx'
+      let neutBindings : Array (PSIdent × (Unit → BackendSemantics)) := bindings.map fun (ident, _) => (ident, fun _ => .NeutLocal (some ident) level)
+      let env' := bindLocal (env.withSemEnv captured) (.Group neutBindings)
+      let quotedBindings := bindings.map fun (ident, value) => (ident, quote env ctx' (eval env' value))
+      let semBody := ctxs.foldl (fun s c => applySemBranchContext env' c s) (eval env' body)
+      build ctx (.LetRec level quotedBindings (quote env' ctx'' semBody))
+  | .SemEffectBind ident value captured body ctxs =>
       let ctx' := effectfully ctx
       let (level, ctx'') := nextLevel ctx'
       let env' := bindLocal (env.withSemEnv captured) (.One (.NeutLocal ident level))
-      build ctx (.EffectBind ident level (quote env ctx' value) (quote env' ctx'' (eval env' body)))
-  | .SemBranch branches default =>
+      let semBody := ctxs.foldl (fun s c => applySemBranchContext env' c s) (eval env' body)
+      build ctx (.EffectBind ident level (quote env ctx' value) (quote env' ctx'' semBody))
+  | .SemBranch branches default ctxs =>
       let pureCtx := purely ctx
+      let applyCtxs := fun sem => ctxs.foldl (fun s c => applySemBranchContext env c s) sem
       build ctx (.Branch
-        (branches.map fun (cond, body) => { fst := quote env pureCtx (cond ()), snd := quote env ctx (body ()) })
-        (quote env ctx (default ())))
+        (branches.map fun (cond, body) => { fst := quote env pureCtx (cond ()), snd := quote env ctx (applyCtxs (body ())) })
+        (quote env ctx (applyCtxs (default ()))))
   | .SemLam ident captured body =>
       let (level, ctx') := nextLevel (purely ctx)
       let env' := bindLocal (env.withSemEnv captured) (.One (.NeutLocal ident level))

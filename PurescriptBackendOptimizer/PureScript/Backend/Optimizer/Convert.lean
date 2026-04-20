@@ -533,15 +533,25 @@ def optimizeTopLevelBinding (env : ConvertEnv)
     else
       optimize traceSteps ctx semEnv qual env.rewriteLimit expr
   let deps := collectExprDeps ∅ optimized
-  let analysis : BackendAnalysis := { (default : BackendAnalysis) with deps := deps }
+  let _analysis : BackendAnalysis := { (default : BackendAnalysis) with deps := deps }
+  let (frozenAnalysis, frozenExpr) := freeze optimized
   let impl : BackendAnalysis × ExternImpl :=
     match optimized with
     | .ExprSyntax ann (.Lit (.LitRecord props)) =>
         let dictProps :=
-          props.map fun prop => { key := prop.key, value := (HasAnalysis.analysisOf prop.value, prop.value) }
+          props.map fun prop =>
+            let (_, pFrozen) := freeze prop.value
+            { key := prop.key, value := (HasAnalysis.analysisOf prop.value, pFrozen) }
         (ann, .ExternDict deps.toArray dictProps)
+    | .ExprSyntax _ (.CtorSaturated _ ct ty tag fields) =>
+        let ctorFields := lookupCtorFields env { moduleName := none, value := ty } qual
+        let dtMeta : DataTypeMeta :=
+          match env.dataTypes.get? ty with
+          | some m => m
+          | none => { constructors := ∅, size := 1 } -- Just stub for safety
+        (frozenAnalysis, .ExternCtor dtMeta ct ty tag ctorFields)
     | _ =>
-        (analysis, .ExternExpr deps.toArray optimized)
+        (frozenAnalysis, .ExternExpr deps.toArray frozenExpr)
   let recordedSteps :=
     if steps.isEmpty then
       #[]
@@ -552,7 +562,7 @@ def optimizeTopLevelBinding (env : ConvertEnv)
       (dbg_trace s!"[trace-module] done {env.currentModule.name}.{ident.name}"; ())
     else
       ()
-  ((ident, optimized), qual, impl, recordedSteps)
+  ((ident, frozenExpr), qual, impl, recordedSteps)
 
 def optimizeModuleBindings (env : ConvertEnv) (groups : Array BackendBindingGroup) :
     Array BackendBindingGroup × Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl) × OptimizationSteps :=

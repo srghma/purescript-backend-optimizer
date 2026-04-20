@@ -9,92 +9,294 @@ Goals:
 - each purs module should be converted to lean. (but lets not use unsafe keyword. ok? if purs has
 recursive structures - we should think about idea and rewrite in lean way. Tnx)
 
+The current progress is in PORDTING_PROGRESS.md. When new test passes - add it to the list. When working on new tests make sure that old tests dont break.
+
 Now lets go, friend!! :)
 
-------
+----
 
- ~/projects/purescript-backend-optimizer   main ±✚  find . -name '*.lean' -print | sort
-./Main.lean
-./PurescriptBackendOptimizer.lean
-./PurescriptBackendOptimizer/PureScript/Backend/Optimizer/Analysis.lean
-./PurescriptBackendOptimizer/PureScript/Backend/Optimizer/Builder.lean
-./PurescriptBackendOptimizer/PureScript/Backend/Optimizer/Codegen/EcmaScript/Builder.lean
-./PurescriptBackendOptimizer/PureScript/Backend/Optimizer/Codegen/EcmaScript/Common.lean
-./PurescriptBackendOptimizer/PureScript/Backend/Optimizer/Codegen/EcmaScript.lean
-./PurescriptBackendOptimizer/PureScript/Backend/Optimizer/Codegen/EcmaScript/Syntax.lean
-./PurescriptBackendOptimizer/PureScript/Backend/Optimizer/Convert.lean
-./PurescriptBackendOptimizer/PureScript/Backend/Optimizer/CoreFn/Json.lean
-./PurescriptBackendOptimizer/PureScript/Backend/Optimizer/CoreFn.lean
-./PurescriptBackendOptimizer/PureScript/Backend/Optimizer/CoreFn/Sort.lean
-./PurescriptBackendOptimizer/PureScript/Backend/Optimizer/Directives/Defaults.lean
-./PurescriptBackendOptimizer/PureScript/Backend/Optimizer/Directives.lean
-./PurescriptBackendOptimizer/PureScript/Backend/Optimizer/Semantics/Foreign.lean
-./PurescriptBackendOptimizer/PureScript/Backend/Optimizer/Semantics.lean
-./PurescriptBackendOptimizer/PureScript/Backend/Optimizer/Syntax.lean
-./PurescriptBackendOptimizer/PureScript/Backend/Optimizer/Tracer/Printer.lean
-./PurescriptBackendOptimizer/PureScript/Backend/Optimizer/Utils.lean
+rn there is a memory leak
 
-vs
+[276/438] Data.Map.Internal
 
-./src/PureScript/Backend/Optimizer/Analysis.purs
-./src/PureScript/Backend/Optimizer/Builder.purs
-./src/PureScript/Backend/Optimizer/Codegen/Tco.purs
-./src/PureScript/Backend/Optimizer/Convert.purs
-./src/PureScript/Backend/Optimizer/CoreFn/Json.purs
-./src/PureScript/Backend/Optimizer/CoreFn.purs
-./src/PureScript/Backend/Optimizer/CoreFn/Sort.purs
-./src/PureScript/Backend/Optimizer/Debug.purs
-./src/PureScript/Backend/Optimizer/Directives/Defaults.purs
-./src/PureScript/Backend/Optimizer/Directives.purs
-./src/PureScript/Backend/Optimizer/Semantics/Foreign.purs
-./src/PureScript/Backend/Optimizer/Semantics.purs
-./src/PureScript/Backend/Optimizer/Syntax.purs
-./src/PureScript/Backend/Optimizer/Tracer/Printer.purs
-./src/PureScript/Backend/Optimizer/Utils.purs
-./backend-es/src/Main.purs
-./backend-es/src/PureScript/Backend/Optimizer/Codegen/EcmaScript/Builder.purs
-./backend-es/src/PureScript/Backend/Optimizer/Codegen/EcmaScript/Common.purs
-./backend-es/src/PureScript/Backend/Optimizer/Codegen/EcmaScript/Convert.purs
-./backend-es/src/PureScript/Backend/Optimizer/Codegen/EcmaScript/Foreign.purs
-./backend-es/src/PureScript/Backend/Optimizer/Codegen/EcmaScript/Inline.purs
-./backend-es/src/PureScript/Backend/Optimizer/Codegen/EcmaScript.purs
-./backend-es/src/PureScript/Backend/Optimizer/Codegen/EcmaScript/Syntax.purs
-./backend-es/src/Version.purs
+ERROR: Memory limit exceeded (8GB). Killing process tree...
 
-in purs with have lib in src and exe in backend-es
-
-lean should be just a translation of purs files
-
-which modules present in purescript, but not reimplemented in lean? Shouldn't we implement them?
-which modules implemented in lean but didnt exist in purescript? Why extra exist?
+[PROFILER] Heaptrack report saved to: /home/srghma/projects/purescript-backend-optimizer/backend-es/test-snapshots/heaptrack.pbo.1776668292.gz.zst
+[PROFILER] Analyze with: heaptrack --analyze /home/srghma/projects/purescript-backend-optimizer/backend-es/test-snapshots/heaptrack.pbo.1776668292.gz.zst
+FAILED: Process killed due to memory leak (> 8GB). Peak: 8280MB
+Build successful in 25s (Peak Memory: 8280MB)
+MISSING Snapshot.AssocArrayAppend
+DIFF Snapshot.AssocIntOps
+--- snapshots-out/Snapshot.AssocIntOps.js       2026-04-18 20:02:08.163982631 +0700
++++ output-es-lean/Snapshot.AssocIntOps/index.js        2026-04-20 13:58:14.547342392 +0700
+@@ -1,7 +1,7 @@
+-const test6 = x => (((((((((2 * x | 0) * x | 0) * x | 0) * x | 0) * 60 | 0) * x | 0) * x | 0) * x | 0) * x | 0) * 42 | 0;
+-const test5 = x => ((((2 * x | 0) * x | 0) * x | 0) * x | 0) * 12 | 0;
+-const test4 = x => ((((2 * x | 0) * x | 0) * x | 0) * x | 0) * 12 | 0;
+-const test3 = x => (((((((((3 + x | 0) + x | 0) + x | 0) + x | 0) + 12 | 0) + x | 0) + x | 0) + x | 0) + x | 0) + 13 | 0;
+-const test2 = x => ((((3 + x | 0) + x | 0) + x | 0) + x | 0) + 7 | 0;
 
 
-also note that in src/PureScript/Backend/Optimizer/Convert.purs algorithm is used
+~/projects/purescript-backend-optimizer/backend-es/test-snapshots  ↱ main ±✚  heaptrack_print backend-es/test-snapshots/heaptrack.pbo.1776668292.gz.zst --print-peaks --print-allocators --merge-backtraces=1 --shorten-templates=1 | head -1000
+Failed to open heaptrack log file: backend-es/test-snapshots/heaptrack.pbo.1776668292.gz.zst
+reading file "backend-es/test-snapshots/heaptrack.pbo.1776668292.gz.zst" - please wait, this might take some time...
+~/projects/purescript-backend-optimizer/backend-es/test-snapshots  ↱ main ±✚  heaptrack_print backend-es/test-snapshots/heaptrack.pbo.1776668017.gz.zst --print-peaks --print-allocators --merge-backtraces=1 --shorten-templates=1 | head -1000
+Failed to open heaptrack log file: backend-es/test-snapshots/heaptrack.pbo.1776668017.gz.zst
+reading file "backend-es/test-snapshots/heaptrack.pbo.1776668017.gz.zst" - please wait, this might take some time...
+~/projects/purescript-backend-optimizer/backend-es/test-snapshots  ↱ main ±✚  heaptrack_print backend-es/test-snapshots/heaptrack.pbo.1776668292.gz.zst --print-peaks --print-allocators --merge-backtraces=1 --shorten-templates=1 | head -1000
+Failed to open heaptrack log file: backend-es/test-snapshots/heaptrack.pbo.1776668292.gz.zst
+reading file "backend-es/test-snapshots/heaptrack.pbo.1776668292.gz.zst" - please wait, this might take some time...
+~/projects/purescript-backend-optimizer/backend-es/test-snapshots  ↱ main ±✚  ...
+~/projects/purescript-backend-optimizer  ↱ main ±✚  heaptrack_print backend-es/test-snapshots/heaptrack.pbo.1776668292.gz.zst --print-peaks --print-allocators --merge-backtraces=1 --shorten-templates=1 | head -1000
+reading file "backend-es/test-snapshots/heaptrack.pbo.1776668292.gz.zst" - please wait, this might take some time...
+Debuggee command was: /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer build --corefn-dir=output --output-dir=output-es-lean
+finished reading file, now analyzing data:
 
--- | ### Algorithm Summary for Optimized Pattern Matching Conversion
--- |
--- | The algorithm used for converting `ExprCase` into `BackendExpr` is based on two papers:
--- | 1. https://www.cs.tufts.edu/comp/150FP/archive/luc-maranget/jun08.pdf - "Compiling Pattern Matching to Good Decision Trees" (CPMtGDT paper)
--- | 2. https://julesjacobs.com/notes/patternmatching/patternmatching.pdf - "How to compile pattern matching"
+MOST CALLS TO ALLOCATION FUNCTIONS
+330390 calls to allocation functions with 0B peak consumption from
+lean::utf8_decode(std::__1::basic_string<> const&, std::__1::vector<>&)
+ in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+16895 calls with 0B peak consumption from:
+   lean_string_data
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_Common_esEscapeIdent
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean_apply_1
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00__private_PurescriptBackendOptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_0__PureScript_Backend_Optimizer_Codegen_EcmaScript_sortEsIdents_spec__0___redArg___lam__0___boxed
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean_apply_2
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   l___private_Init_Data_Array_QSort_Basic_0__Array_qpartition_loop___redArg
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00__private_PurescriptBackendOptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_0__PureScript_Backend_Optimizer_Codegen_EcmaScript_sortEsIdents_spec__0___redArg
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_codegenModule
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Main_0__writeModuleOutput
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Main_0__runBuild___lam__2___boxed
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean_apply_5
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer_PureScript_Backend_Optimizer_Builder_buildModules_go___at___00PureScript_Backend_Optimizer_Builder_buildModules___at___00__private_Main_0__runBuild_spec__1_spec__1
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Main_0__runBuild
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   std::__1::__function::__func<>::operator()()
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean::lthread::imp::_main(void*)
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   start_thread
+     in /nix/store/jms7zxzm7w1whczwny5m3gkgdjghmi2r-glibc-2.42-51/lib/libc.so.6
+   __clone3
+     in /nix/store/jms7zxzm7w1whczwny5m3gkgdjghmi2r-glibc-2.42-51/lib/libc.so.6
+16356 calls with 0B peak consumption from:
+   lean_string_data
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_Common_esEscapeIdent
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean_apply_1
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00__private_PurescriptBackendOptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_0__PureScript_Backend_Optimizer_Codegen_EcmaScript_sortEsIdents_spec__0___redArg___lam__0___boxed
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean_apply_2
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   l___private_Init_Data_Array_QSort_Basic_0__Array_qpartition_loop___redArg
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00__private_PurescriptBackendOptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_0__PureScript_Backend_Optimizer_Codegen_EcmaScript_sortEsIdents_spec__0___redArg
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_codegenModule
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Main_0__writeModuleOutput
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Main_0__runBuild___lam__2___boxed
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean_apply_5
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer_PureScript_Backend_Optimizer_Builder_buildModules_go___at___00PureScript_Backend_Optimizer_Builder_buildModules___at___00__private_Main_0__runBuild_spec__1_spec__1
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Main_0__runBuild
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   std::__1::__function::__func<>::operator()()
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean::lthread::imp::_main(void*)
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   start_thread
+     in /nix/store/jms7zxzm7w1whczwny5m3gkgdjghmi2r-glibc-2.42-51/lib/libc.so.6
+   __clone3
+     in /nix/store/jms7zxzm7w1whczwny5m3gkgdjghmi2r-glibc-2.42-51/lib/libc.so.6
+12605 calls with 0B peak consumption from:
+   lean_string_data
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_Common_esEscapeIdent
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00PureScript_Backend_Optimizer_Codegen_EcmaScript_codegenModule_spec__2
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_codegenModule
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Main_0__writeModuleOutput
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Main_0__runBuild___lam__2___boxed
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean_apply_5
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer_PureScript_Backend_Optimizer_Builder_buildModules_go___at___00PureScript_Backend_Optimizer_Builder_buildModules___at___00__private_Main_0__runBuild_spec__1_spec__1
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Main_0__runBuild
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   std::__1::__function::__func<>::operator()()
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean::lthread::imp::_main(void*)
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   start_thread
+     in /nix/store/jms7zxzm7w1whczwny5m3gkgdjghmi2r-glibc-2.42-51/lib/libc.so.6
+   __clone3
+     in /nix/store/jms7zxzm7w1whczwny5m3gkgdjghmi2r-glibc-2.42-51/lib/libc.so.6
+11230 calls with 0B peak consumption from:
+   lean_string_data
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_Common_esEscapeIdent
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean_apply_1
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00__private_PurescriptBackendOptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_0__PureScript_Backend_Optimizer_Codegen_EcmaScript_sortEsIdents_spec__0___redArg___lam__0___boxed
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean_apply_2
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   l___private_Init_Data_Array_QSort_Basic_0__Array_qpartition_loop___redArg
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00__private_PurescriptBackendOptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_0__PureScript_Backend_Optimizer_Codegen_EcmaScript_sortEsIdents_spec__0___redArg
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00__private_PurescriptBackendOptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_0__PureScript_Backend_Optimizer_Codegen_EcmaScript_sortEsIdents_spec__0___redArg
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_codegenModule
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Main_0__writeModuleOutput
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Main_0__runBuild___lam__2___boxed
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean_apply_5
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer_PureScript_Backend_Optimizer_Builder_buildModules_go___at___00PureScript_Backend_Optimizer_Builder_buildModules___at___00__private_Main_0__runBuild_spec__1_spec__1
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Main_0__runBuild
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   std::__1::__function::__func<>::operator()()
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean::lthread::imp::_main(void*)
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   start_thread
+     in /nix/store/jms7zxzm7w1whczwny5m3gkgdjghmi2r-glibc-2.42-51/lib/libc.so.6
+   __clone3
+     in /nix/store/jms7zxzm7w1whczwny5m3gkgdjghmi2r-glibc-2.42-51/lib/libc.so.6
+10997 calls with 0B peak consumption from:
+   lean_string_data
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_Common_esEscapeIdent
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean_apply_1
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00__private_PurescriptBackendOptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_0__PureScript_Backend_Optimizer_Codegen_EcmaScript_sortEsIdents_spec__0___redArg___lam__0___boxed
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean_apply_2
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   l___private_Init_Data_Array_QSort_Basic_0__Array_qpartition_loop___redArg
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00__private_PurescriptBackendOptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_0__PureScript_Backend_Optimizer_Codegen_EcmaScript_sortEsIdents_spec__0___redArg
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00__private_PurescriptBackendOptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_0__PureScript_Backend_Optimizer_Codegen_EcmaScript_sortEsIdents_spec__0___redArg
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer_PureScript_Backend_Optimizer_Codegen_EcmaScript_codegenModule
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Main_0__writeModuleOutput
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Main_0__runBuild___lam__2___boxed
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean_apply_5
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer_PureScript_Backend_Optimizer_Builder_buildModules_go___at___00PureScript_Backend_Optimizer_Builder_buildModules___at___00__private_Main_0__runBuild_spec__1_spec__1
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lp_purescript_x2dbackend_x2doptimizer___private_Main_0__runBuild
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   std::__1::__function::__func<>::operator()()
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean::lthread::imp::_main(void*)
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   start_thread
+     in /nix/store/jms7zxzm7w1whczwny5m3gkgdjghmi2r-glibc-2.42-51/lib/libc.so.6
+   __clone3
+     in /nix/store/jms7zxzm7w1whczwny5m3gkgdjghmi2r-glibc-2.42-51/lib/libc.so.6
+ and 262307 from 12722 other places
 
-we should use same algorithm idea
-
------
-
-last output was:
-
-I added real constructor/datatype emission to PurescriptBackendOptimizer/PureScript/Backend/Optimizer/Codegen/EcmaScript/Convert.lean via codegenCtorForType, and I wired PurescriptBackendOptimizer/PureScript/Backend/Optimizer/
-Codegen/EcmaScript.lean to emit those top-level ctor bindings. lake build passes.
-
-I also ran a targeted snapshot check. The result is clear: constructor emission is now participating, but the dominant failures are still in the simplified expression/codegen path. The diffs show the next real work is:
-
-1. replace the simplified backend-expression emitter in EcmaScript.lean with the Codegen.Tco + EcmaScript.Convert pipeline,
-2. port EcmaScript.Inline,
-3. then handle the pattern-match/codegen control-flow shape that is still exploding into bad nested ternaries and wrong constructor access.
-
-The targeted snapshots I checked still fail: Snapshot.BranchSpecialization01, Snapshot.CaptureDerefRegression01, Snapshot.CaseHeuristics, Snapshot.KnownConstructors01, and Snapshot.KnownConstructors02. The diffs confirm the
-problem is no longer “missing modules”; it is now “wrong main codegen algorithm.”
-
-let continue making all tests pass.
-
-are we progressing? which tests have passed, which are todo? lets keep progress in some file.
+15603 calls to allocation functions with 0B peak consumption from
+lean_mark_mt
+ in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+7 calls with 0B peak consumption from:
+   lean_st_ref_set
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   l_Lean_Meta_Simp_registerBuiltinSimprocCore
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   runtime_initialize_Lean_Elab_Tactic_BVDecide_Frontend_Normalize_Simproc
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean_Elab_Tactic_BVDecide_Frontend_Normalize_Simproc
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean_Elab_Tactic_BVDecide_Frontend_Normalize
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean_Elab_Tactic_BVDecide_Frontend_BVDecide
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean_Elab_Tactic_BVDecide_Frontend_BVCheck
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean_Elab_Tactic_BVDecide_Frontend
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean_Elab_Tactic_BVDecide
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean_Elab_Tactic
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean_Elab
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean_initialize
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   main
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+7 calls with 0B peak consumption from:
+   lean_st_ref_set
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   l_Lean_KeyedDeclsAttribute_addBuiltin___redArg
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   runtime_initialize_Lean_Meta_Tactic_Grind_Parser
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean_Meta_Tactic_Grind_Parser
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean_Elab_Tactic_Grind_Main
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean_Elab_Tactic_Grind
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean_Elab_Tactic
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean_Elab
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   lean_initialize
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   main
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+7 calls with 0B peak consumption from:
+   lean_st_ref_set
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   l_Lean_KeyedDeclsAttribute_addBuiltin___redArg
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   runtime_initialize_Lean_Meta_Tactic_Grind_Parser
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean_Meta_Tactic_Grind_Parser
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean_Elab_Tactic_Grind_Main
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean_Elab_Tactic_Grind
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+   initialize_Lean_Elab_Tactic
+     in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
+....
