@@ -62,7 +62,9 @@ private def stripSelfModuleQualifier (modName : ModuleName) (line : String) : St
   line.replace (esModuleName modName ++ ".") ""
 
 private def sortEsIdents (idents : Array EsIdent) : Array EsIdent :=
-  idents.qsort (fun a b => printIdentString a < printIdentString b)
+  let withStrings := idents.map fun i => (printIdentString i, i)
+  let sorted := withStrings.qsort (fun a b => a.1 < b.1)
+  sorted.map (fun a => a.2)
 
 def codegenModule (options : Convert.CodegenOptions)
     (mod : BackendModule) : String :=

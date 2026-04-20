@@ -25,18 +25,18 @@ private def esReservedNames : Std.HashSet String :=
     ]
 
 def esEscapeSpecial (s : String) : String :=
-  s.toList.foldl
-    (fun acc c =>
-      acc ++
-        match c with
-        | '\'' => "$p"
-        | '.' => "$d"
-        | c' =>
-            if c'.isAlpha || c' == '_' || c' == '$' || c'.isDigit then
-              String.singleton c'
-            else
-              "_")
-    ""
+  if !s.any (fun c => not (c.isAlpha || c.isDigit || c == '_' || c == '$')) then
+    s
+  else
+    s.foldl (fun acc c =>
+      match c with
+      | '\'' => acc ++ "$p"
+      | '.' => acc ++ "$d"
+      | _ =>
+        if c.isAlpha || c.isDigit || c == '_' || c == '$' then
+          acc.push c
+        else
+          acc.push '_') ""
 
 def esEscapeIdent (s : String) : String :=
   if esReservedNames.contains s then

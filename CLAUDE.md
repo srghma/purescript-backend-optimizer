@@ -15,7 +15,7 @@ Now lets go, friend!! :)
 
 ----
 
-rn there is a memory leak
+rn there is a memory leak, so NEVER run bin without scripts/monitor.sh
 
 [276/438] Data.Map.Internal
 
@@ -37,16 +37,6 @@ DIFF Snapshot.AssocIntOps
 -const test2 = x => ((((3 + x | 0) + x | 0) + x | 0) + x | 0) + 7 | 0;
 
 
-~/projects/purescript-backend-optimizer/backend-es/test-snapshots  ↱ main ±✚  heaptrack_print backend-es/test-snapshots/heaptrack.pbo.1776668292.gz.zst --print-peaks --print-allocators --merge-backtraces=1 --shorten-templates=1 | head -1000
-Failed to open heaptrack log file: backend-es/test-snapshots/heaptrack.pbo.1776668292.gz.zst
-reading file "backend-es/test-snapshots/heaptrack.pbo.1776668292.gz.zst" - please wait, this might take some time...
-~/projects/purescript-backend-optimizer/backend-es/test-snapshots  ↱ main ±✚  heaptrack_print backend-es/test-snapshots/heaptrack.pbo.1776668017.gz.zst --print-peaks --print-allocators --merge-backtraces=1 --shorten-templates=1 | head -1000
-Failed to open heaptrack log file: backend-es/test-snapshots/heaptrack.pbo.1776668017.gz.zst
-reading file "backend-es/test-snapshots/heaptrack.pbo.1776668017.gz.zst" - please wait, this might take some time...
-~/projects/purescript-backend-optimizer/backend-es/test-snapshots  ↱ main ±✚  heaptrack_print backend-es/test-snapshots/heaptrack.pbo.1776668292.gz.zst --print-peaks --print-allocators --merge-backtraces=1 --shorten-templates=1 | head -1000
-Failed to open heaptrack log file: backend-es/test-snapshots/heaptrack.pbo.1776668292.gz.zst
-reading file "backend-es/test-snapshots/heaptrack.pbo.1776668292.gz.zst" - please wait, this might take some time...
-~/projects/purescript-backend-optimizer/backend-es/test-snapshots  ↱ main ±✚  ...
 ~/projects/purescript-backend-optimizer  ↱ main ±✚  heaptrack_print backend-es/test-snapshots/heaptrack.pbo.1776668292.gz.zst --print-peaks --print-allocators --merge-backtraces=1 --shorten-templates=1 | head -1000
 reading file "backend-es/test-snapshots/heaptrack.pbo.1776668292.gz.zst" - please wait, this might take some time...
 Debuggee command was: /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer build --corefn-dir=output --output-dir=output-es-lean
@@ -299,4 +289,3 @@ lean_mark_mt
      in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
    initialize_Lean_Elab_Tactic
      in /home/srghma/projects/purescript-backend-optimizer/.lake/build/bin/purescript-backend-optimizer
-....
