@@ -58,21 +58,20 @@ def esModulePath (mn : ModuleName) : String :=
 def esForeignModulePath (_ : ModuleName) : String :=
   "./foreign.js"
 
-private def stripSelfModuleQualifier (modName : ModuleName) (line : String) : String :=
-  line.replace (esModuleName modName ++ ".") ""
-
 private def sortEsIdents (idents : Array EsIdent) : Array EsIdent :=
   let withStrings := idents.map fun i => (printIdentString i, i)
   let sorted := withStrings.qsort (fun a b => a.1 < b.1)
   sorted.map (fun a => a.2)
 
 def codegenModule (options : Convert.CodegenOptions)
-    (mod : BackendModule) : String :=
-  let commentLines :=
+    (mod : BackendModule) : String := Id.run do
+  let printOpts : PrintOptions := { defaultPrintOptions with selfModule := some mod.name }
+
+  let commentLines : List Std.Format :=
     if mod.comments.isEmpty then
       []
     else
-      (mod.comments.toList.map esComment) ++ [""]
+      mod.comments.toList.map (Std.Format.text ∘ esComment) ++ [Std.Format.nil]
   
   let env0 : CodegenEnv :=
     { names := ∅
@@ -82,47 +81,62 @@ def codegenModule (options : Convert.CodegenOptions)
     , options := options
     }
 
-  let (allExprs, _) := mod.bindings.foldl (init := (#[], env0)) fun (exprsAcc, env) group =>
-    let (newExprs, env') := codegenTopLevelBindingGroup esInliner env group
-    (exprsAcc ++ newExprs, env')
-  
-  let dataTypeLines :=
-    mod.dataTypes.foldl (init := []) fun acc properName datatypeMeta =>
-      acc ++ [printStatement defaultPrintOptions (codegenCtorForType options properName datatypeMeta)]
+  let mut allUsesRuntime := false
+  let mut bindingDocs := #[]
+  let mut env := env0
 
-  let importLines :=
-    mod.imports.toList.map fun mn =>
-      printModuleStatement defaultPrintOptions (.EsImportAllAs (ToEsIdent.toEsIdent mn) (esModulePath mn))
+  for group in mod.bindings do
+    let (newExprs, env') := codegenTopLevelBindingGroup esInliner env group
+    for es in newExprs do
+      allUsesRuntime := allUsesRuntime || exprUsesRuntime es
+      bindingDocs := bindingDocs.push (printStatement printOpts es)
+    env := env'
   
-  let foreignImportLines :=
+  let mut dataTypeDocs := #[]
+  for pair in mod.dataTypes.toList do
+    let (properName, datatypeMeta) := pair
+    dataTypeDocs := dataTypeDocs.push (printStatement printOpts (codegenCtorForType options properName datatypeMeta))
+
+  let importDocs :=
+    mod.imports.toList.map fun mn =>
+      printModuleStatement printOpts (.EsImportAllAs (ToEsIdent.toEsIdent mn) (esModulePath mn))
+  
+  let foreignImportDocs :=
     if mod.foreign.isEmpty then
       []
     else
-      [printModuleStatement defaultPrintOptions (.EsImport (mod.foreign.toArray.map ToEsIdent.toEsIdent) (esForeignModulePath mod.name))]
+      [printModuleStatement printOpts (.EsImport (mod.foreign.toArray.map ToEsIdent.toEsIdent) (esForeignModulePath mod.name))]
 
-  let runtimeImportLines :=
-    if allExprs.any exprUsesRuntime then
-      [printModuleStatement defaultPrintOptions (.EsImportAllAs (.Generated "$runtime") "../runtime.js")]
+  let runtimeImportDocs :=
+    if allUsesRuntime then
+      [printModuleStatement printOpts (.EsImportAllAs (.Generated "$runtime") "../runtime.js")]
     else
       []
-
-  let bindingLines :=
-    allExprs.map (fun es => stripSelfModuleQualifier mod.name <| printStatement defaultPrintOptions es) |>.toList
 
   let exportIdents : Array EsIdent := sortEsIdents (mod.exports.toArray.map ToEsIdent.toEsIdent)
   
-  let exportLines :=
+  let exportDocs :=
     if exportIdents.isEmpty then
       []
     else
-      [printModuleStatement defaultPrintOptions (.EsExport exportIdents none)]
+      [printModuleStatement printOpts (.EsExport exportIdents none)]
   
-  let foreignExportLines :=
+  let foreignExportDocs :=
     if mod.foreign.isEmpty then
       []
     else
-      [printModuleStatement defaultPrintOptions (.EsExportAllFrom (esForeignModulePath mod.name))]
+      [printModuleStatement printOpts (.EsExportAllFrom (esForeignModulePath mod.name))]
   
-  String.intercalate "\n" (commentLines ++ runtimeImportLines ++ importLines ++ foreignImportLines ++ dataTypeLines ++ bindingLines ++ exportLines ++ foreignExportLines ++ [""])
+  let allDocs := 
+    commentLines ++ 
+    runtimeImportDocs ++ 
+    importDocs ++ 
+    foreignImportDocs ++ 
+    dataTypeDocs.toList ++ 
+    bindingDocs.toList ++ 
+    exportDocs ++ 
+    foreignExportDocs
+
+  return Syntax.renderFormat (Std.Format.joinSep allDocs Std.Format.line) ++ "\n"
 
 end PureScript.Backend.Optimizer.Codegen.EcmaScript

@@ -9,20 +9,20 @@ open PureScript.Backend.Optimizer.CoreFn
 open PureScript.Backend.Optimizer.Semantics
 open PureScript.Backend.Optimizer.Syntax
 
-abbrev ForeignSemantics := Qualified Ident × ForeignEval
+abbrev ForeignSemantics := Qualified PSIdent × ForeignEval
 
-def qualified (modName ident : String) : Qualified Ident :=
+def qualified (modName ident : String) : Qualified PSIdent :=
   { moduleName := some { name := modName }, value := { name := ident } }
 
 private def mkLocalRef (ident : Option Ident) (level : Level) : LocalRef :=
   { ident, level }
 
-private def isQualified (modName ident : String) (qual : Qualified Ident) : Bool :=
+private def isQualified (modName ident : String) (qual : Qualified PSIdent) : Bool :=
   match qual.moduleName with
   | some mn => mn.name == modName && qual.value.name == ident
   | none => false
 
-private def externVar? : BackendSemantics → Option (Qualified Ident)
+private def externVar? : BackendSemantics → Option (Qualified PSIdent)
   | .NeutVar qual => some qual
   | .SemRef (.EvalExtern qual) #[] _ => some qual
   | sem =>
@@ -132,7 +132,7 @@ private def euclideanOp? (dict : BackendSemantics) : Option BackendOperator2 := 
   | _, _ => none
 
 private def primBinaryFromDict (pick : BackendSemantics → Option BackendOperator2) : ForeignEval :=
-  fun env _ spine =>
+  fun fuel env _ spine =>
     match spine with
     | #[.ExternApp #[dict]] =>
         match pick dict with
@@ -149,7 +149,7 @@ private def primBinaryFromDict (pick : BackendSemantics → Option BackendOperat
     | _ => none
 
 private def primUnaryFromDict (pick : BackendSemantics → Option BackendOperator1) : ForeignEval :=
-  fun env _ spine =>
+  fun fuel env _ spine =>
     match spine with
     | #[.ExternApp #[dict]] =>
         match pick dict with
@@ -162,7 +162,7 @@ private def primUnaryFromDict (pick : BackendSemantics → Option BackendOperato
     | _ => none
 
 private def primBinaryOperator (op : BackendOperator2) : ForeignEval :=
-  fun env _ spine =>
+  fun fuel env _ spine =>
     match spine with
     | #[.ExternApp #[]] => some (mkBinaryOpLambda env op)
     | #[.ExternApp #[a]] => some (mkBinaryOpLambda env op #[a])
@@ -173,22 +173,22 @@ private def semEnvAsEnv (env : SemEnv) : Env :=
   { currentModule := env.currentModule, locals := env.locals, directives := env.directives, implementations := ∅, foreignSemantics := ∅ }
 
 private def primOrdOperator (mkOp : BackendOperatorOrd → BackendOperator2) : ForeignEval :=
-  fun env _ spine =>
+  fun fuel env _ spine =>
     match spine with
     | #[.ExternAccessor (.GetProp "compare"), .ExternApp #[a, b], .ExternPrimOp (.OpIsTag tag)] =>
         let evalEnv := semEnvAsEnv env
         if isQualified "Data.Ordering" "LT" tag then
-          some (evalPrimOp evalEnv (.Op2 (mkOp .OpLt) a b))
+          some (evalPrimOp fuel evalEnv (.Op2 (mkOp .OpLt) a b))
         else if isQualified "Data.Ordering" "GT" tag then
-          some (evalPrimOp evalEnv (.Op2 (mkOp .OpGt) a b))
+          some (evalPrimOp fuel evalEnv (.Op2 (mkOp .OpGt) a b))
         else if isQualified "Data.Ordering" "EQ" tag then
-          some (evalPrimOp evalEnv (.Op2 (mkOp .OpEq) a b))
+          some (evalPrimOp fuel evalEnv (.Op2 (mkOp .OpEq) a b))
         else
           none
     | _ => none
 
 private def dictAccessorBinary (modName dictName prop : String) (op : BackendOperator2) : ForeignSemantics :=
-  (qualified modName dictName, fun _ _ spine =>
+  (qualified modName dictName, fun fuel env _ spine =>
     match spine with
     | #[.ExternAccessor (.GetProp prop'), .ExternApp #[a, b]] =>
         if prop' == prop then some (liftOp2 op a b) else none
@@ -284,7 +284,7 @@ private def mkFlipBase (env : SemEnv) : BackendSemantics :=
   .SemLam none env body
 
 private def controlSemigroupoidCompose : ForeignSemantics :=
-  (qualified "Control.Semigroupoid" "compose", fun env _ spine =>
+  (qualified "Control.Semigroupoid" "compose", fun fuel env _ spine =>
     match spine with
     | #[.ExternApp #[dict]] =>
         match externVar? dict with
@@ -313,7 +313,7 @@ private def controlSemigroupoidCompose : ForeignSemantics :=
     | _ => none)
 
 private def dataFunctionFlip : ForeignSemantics :=
-  (qualified "Data.Function" "flip", fun env _ spine =>
+  (qualified "Data.Function" "flip", fun fuel env _ spine =>
     match spine with
     | #[.ExternApp #[]] => some (mkFlipBase env)
     | #[.ExternApp #[f]] => some (mkFlipWithFn env f)
@@ -322,13 +322,13 @@ private def dataFunctionFlip : ForeignSemantics :=
     | _ => none)
 
 private def arrayLength : ForeignEval :=
-  fun _ _ spine =>
+  fun fuel env _ spine =>
     match spine with
     | #[.ExternApp #[a]] => some (liftOp1 .OpArrayLength a)
     | _ => none
 
 private def arrayUnsafeIndex : ForeignEval :=
-  fun _ _ spine =>
+  fun fuel env _ spine =>
     match spine with
     | #[.ExternApp #[_, arr, ix]] => some (liftOp2 .OpArrayIndex arr ix)
     | _ => none
@@ -459,8 +459,8 @@ private def dataArrayNonEmptyLength : ForeignSemantics :=
 private def dataArrayNonEmptyUnsafeIndex : ForeignSemantics :=
   (qualified "Data.Array.NonEmpty" "unsafeIndex", arrayUnsafeIndex)
 
-def coreForeignSemantics : Std.TreeMap (Qualified Ident) ForeignEval :=
-  (∅ : Std.TreeMap (Qualified Ident) ForeignEval)
+def coreForeignSemantics : Std.TreeMap (Qualified PSIdent) ForeignEval :=
+  (∅ : Std.TreeMap (Qualified PSIdent) ForeignEval)
     |>.insert dataSemiringAdd.1 dataSemiringAdd.2
     |>.insert dataSemiringMul.1 dataSemiringMul.2
     |>.insert dataRingSub.1 dataRingSub.2

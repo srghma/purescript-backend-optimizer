@@ -89,10 +89,6 @@ def BackendEffect.map {a b : Type} (f : a → b) : BackendEffect a → BackendEf
   | .EffectRefRead ref => .EffectRefRead (f ref)
   | .EffectRefWrite ref val => .EffectRefWrite (f ref) (f val)
 
-structure BackendProp (a : Type) where
-  key : String
-  value : a
-deriving BEq, Repr
 
 inductive BackendSyntax (a : Type)
   | Var (name : Qualified Ident)
@@ -105,7 +101,7 @@ inductive BackendSyntax (a : Type)
   | UncurriedEffectApp (abstraction : a) (arguments : Array a)
   | UncurriedEffectAbs (arguments : Array LocalRef) (body : a)
   | Accessor (expression : a) (accessor : BackendAccessor)
-  | Update (expression : a) (updates : Array (BackendProp a))
+  | Update (expression : a) (updates : Array (CoreProp a))
   | CtorSaturated (name : Qualified Ident) (constructorType : ConstructorType) (properName : ProperName) (ident : Ident) (fields : Array (String × a))
   | CtorDef (constructorType : ConstructorType) (properName : ProperName) (ident : Ident) (fieldNames : Array String)
   | LetRec (level : Level) (bindings : Array (Ident × a)) (body : a)

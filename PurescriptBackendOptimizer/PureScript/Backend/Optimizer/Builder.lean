@@ -89,29 +89,31 @@ private def buildTracedModule [Monad m]
       OptimizationSteps ×
       InlineDirectiveMap :=
     (#[], env.implementations, #[], env.directives)
-  let (optimizedBindings, allImplementations, optimizationSteps, _) ←
-    rawBindings.foldlM (init := initOptState) fun (groupsAcc, implsAcc, stepsAcc, dirsAcc) group => do
-      let (newBindings, newImpls, newStepsAcc, newDirsAcc) ←
-        group.bindings.foldlM (init := (#[], implsAcc, stepsAcc, dirsAcc)) fun
-            (bindingsAcc, localImplsAcc, localStepsAcc, localDirsAcc) binding => do
-          let label := binding.1.name
-          options.onTrace s!"[trace-module] optimizeBinding:start {mod.name.name} {label}"
-          let (binding', qual, impl, steps) := optimizeTopLevelBinding env localImplsAcc binding
-          options.onTrace s!"[trace-module] optimizeBinding:done {mod.name.name} {label}"
-          let nextDirs :=
-            if allowTransitiveDirectives then
-              match inferTransitiveDirective localDirsAcc impl.2 with
-              | some dirs =>
-                  match localDirsAcc.get? (.EvalExtern qual) with
-                  | some oldDirs =>
-                      localDirsAcc.insert (.EvalExtern qual)
-                        (dirs.foldl (fun acc key value => acc.insert key value) oldDirs)
-                  | none => localDirsAcc.insert (.EvalExtern qual) dirs
-              | none => localDirsAcc
-            else
-              localDirsAcc
-          pure (bindingsAcc.push binding', localImplsAcc.insert qual impl, localStepsAcc ++ steps, nextDirs)
-      pure (groupsAcc.push { group with bindings := newBindings }, newImpls, newStepsAcc, newDirsAcc)
+  let (optimizedBindings, allImplementations, optimizationSteps, _) := Id.run do
+    let mut groupsAcc := #[]
+    let mut implsAcc := env.implementations
+    let mut stepsAcc := #[]
+    let mut dirsAcc := env.directives
+
+    for group in rawBindings do
+      let mut newBindings := #[]
+      for binding in group.bindings do
+        let (binding', qual, impl, steps) := optimizeTopLevelBinding env implsAcc binding
+        newBindings := newBindings.push binding'
+        implsAcc := implsAcc.insert qual impl
+        stepsAcc := stepsAcc.append steps
+        if allowTransitiveDirectives then
+          match inferTransitiveDirective dirsAcc impl.2 with
+          | some dirs =>
+              match dirsAcc.get? (.EvalExtern qual) with
+              | some oldDirs =>
+                  dirsAcc := dirsAcc.insert (.EvalExtern qual)
+                    (dirs.foldl (fun acc key value => acc.insert key value) oldDirs)
+              | none => dirsAcc := dirsAcc.insert (.EvalExtern qual) dirs
+          | none => ()
+      groupsAcc := groupsAcc.push { group with bindings := newBindings }
+    
+    return (groupsAcc, implsAcc, stepsAcc, dirsAcc)
   options.onTrace s!"[trace-module] optimizeModuleBindings:done {mod.name.name}"
   let localExports := Std.HashSet.ofArray mod.exports
   let (keptBindings, neededLocals) := filterUsedBindings mod.name mod.exports optimizedBindings

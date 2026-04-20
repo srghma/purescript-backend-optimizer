@@ -510,9 +510,9 @@ def optimizeTopLevelBinding (env : ConvertEnv)
       ()
   let semEnv : Env :=
     { currentModule := env.currentModule
-    , locals := #[]
+    , locals := .empty
     , directives := env.directives
-    , implementations
+    , implementations := implementations
     , foreignSemantics := env.foreignSemantics
     }
   let ctx : Ctx :=
@@ -565,33 +565,30 @@ def optimizeTopLevelBinding (env : ConvertEnv)
   ((ident, frozenExpr), qual, impl, recordedSteps)
 
 def optimizeModuleBindings (env : ConvertEnv) (groups : Array BackendBindingGroup) :
-    Array BackendBindingGroup × Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl) × OptimizationSteps :=
+    Array BackendBindingGroup × Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl) × OptimizationSteps := Id.run do
   let allowTransitiveDirectives := env.currentModule.name.startsWith "Snapshot."
-  let initState :
-      Array BackendBindingGroup ×
-      Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl) ×
-      OptimizationSteps ×
-      InlineDirectiveMap :=
-    (#[], env.implementations, #[], env.directives)
-  let result := groups.foldl (fun (groupsAcc, implsAcc, stepsAcc, dirsAcc) group =>
-    let (newBindings, newImpls, newStepsAcc, newDirsAcc) :=
-      group.bindings.foldl (fun (bindingsAcc, localImplsAcc, localStepsAcc, localDirsAcc) binding =>
-        let (binding', qual, impl, steps) := optimizeTopLevelBinding env localImplsAcc binding
-        let nextDirs :=
-          if allowTransitiveDirectives then
-            match inferTransitiveDirective localDirsAcc impl.2 with
-            | some dirs =>
-                match localDirsAcc.get? (.EvalExtern qual) with
-                | some oldDirs => localDirsAcc.insert (.EvalExtern qual) (dirs.foldl (fun acc key value => acc.insert key value) oldDirs)
-                | none => localDirsAcc.insert (.EvalExtern qual) dirs
-            | none => localDirsAcc
-          else
-            localDirsAcc
-        (bindingsAcc.push binding', localImplsAcc.insert qual impl, localStepsAcc ++ steps, nextDirs)
-      ) (#[], implsAcc, stepsAcc, dirsAcc)
-    (groupsAcc.push { group with bindings := newBindings }, newImpls, newStepsAcc, newDirsAcc)
-  ) initState
-  (result.1, result.2.1, result.2.2.1)
+  let mut groupsAcc := #[]
+  let mut implsAcc := env.implementations
+  let mut stepsAcc := #[]
+  let mut dirsAcc := env.directives
+  
+  for group in groups do
+    let mut newBindings := #[]
+    for binding in group.bindings do
+      let (binding', qual, impl, steps) := optimizeTopLevelBinding env implsAcc binding
+      newBindings := newBindings.push binding'
+      implsAcc := implsAcc.insert qual impl
+      stepsAcc := stepsAcc.append steps
+      if allowTransitiveDirectives then
+        match inferTransitiveDirective dirsAcc impl.2 with
+        | some dirs =>
+            match dirsAcc.get? (.EvalExtern qual) with
+            | some oldDirs => dirsAcc := dirsAcc.insert (.EvalExtern qual) (dirs.foldl (fun acc key value => acc.insert key value) oldDirs)
+            | none => dirsAcc := dirsAcc.insert (.EvalExtern qual) dirs
+        | none => ()
+    groupsAcc := groupsAcc.push { group with bindings := newBindings }
+  
+  (groupsAcc, implsAcc, stepsAcc)
 
 private def localBindingDeps (modName : ModuleName) (groups : Array BackendBindingGroup) :
     Std.TreeMap (Qualified Ident) (Std.TreeSet (Qualified Ident)) :=
@@ -650,10 +647,13 @@ def toBackendModule (mod : Module Ann) (env : ConvertEnv) : OptimizationSteps ×
     allImplementations.foldl (fun acc qual impl =>
       if neededLocals.contains qual then acc.insert qual impl else acc
     ) (∅ : Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl))
-  let usedImports :=
-    keptBindings.foldl (fun acc group =>
-      group.bindings.foldl (fun inner (_, expr) => Std.HashSet.union inner (exprImports mod.name expr)) acc
-    ) ∅
+  let usedImports := Id.run do
+    let mut usedImports := ∅
+    for group in keptBindings do
+      for (_, expr) in group.bindings do
+        for dep in exprImports mod.name expr do
+          usedImports := usedImports.insert dep
+    return usedImports
   ( optimizationSteps,
     { name := mod.name
     , comments := mod.comments

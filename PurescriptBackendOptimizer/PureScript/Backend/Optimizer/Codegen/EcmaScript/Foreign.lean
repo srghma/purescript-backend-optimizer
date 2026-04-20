@@ -27,14 +27,14 @@ private def litString (s : String) : BackendSemantics :=
 
 private def mkEvalEnv (env : SemEnv) : Env :=
   { currentModule := env.currentModule
-  , locals := env.locals
-  , directives := env.directives
-  , implementations := ∅
-  , foreignSemantics := ∅
+    , locals := env.locals
+    , directives := env.directives
+    , implementations := ∅
+    , foreignSemantics := ∅
   }
 
 private def showLit (matcher : BackendSemantics → Option String) : ForeignEval :=
-  fun _ _ spine =>
+  fun _ _ _ spine =>
     match spine with
     | #[.ExternApp #[sem]] =>
         match matcher sem with
@@ -49,25 +49,25 @@ private def negInf : Float :=
   Float.ofBits (0xfff0000000000000 : UInt64)
 
 private def dataArrayIndexImpl : ForeignSemantics :=
-  (qualified "Data.Array" "indexImpl", fun env _ spine =>
+  (qualified "Data.Array" "indexImpl", fun fuel env _ spine =>
     match spine with
     | #[.ExternUncurriedApp #[just, nothing, arr, ix]] =>
         let evalEnv := mkEvalEnv env
         let cond :=
-          evalPrimOp evalEnv
+          evalPrimOp fuel evalEnv
             (.Op2 .OpBooleanAnd
-              (evalPrimOp evalEnv (.Op2 (.OpIntOrd .OpGte) ix (liftInt 0)))
-              (evalPrimOp evalEnv (.Op2 (.OpIntOrd .OpLt) ix (evalPrimOp evalEnv (.Op1 .OpArrayLength arr)))))
+              (evalPrimOp fuel evalEnv (.Op2 (.OpIntOrd .OpGte) ix (liftInt 0)))
+              (evalPrimOp fuel evalEnv (.Op2 (.OpIntOrd .OpLt) ix (evalPrimOp fuel evalEnv (.Op1 .OpArrayLength arr)))))
         let hit :=
-          evalApp evalEnv just #[evalPrimOp evalEnv (.Op2 .OpArrayIndex arr ix)]
+          evalApp fuel evalEnv just #[evalPrimOp fuel evalEnv (.Op2 .OpArrayIndex arr ix)]
         some <|
-          evalBranches
+          evalBranches fuel
             #[((fun _ => cond), (fun _ => hit))]
             (fun _ => nothing)
     | _ => none)
 
 private def unsafeSTCoerce : ForeignEval :=
-  fun _ _ spine =>
+  fun _ _ _ spine =>
     match spine with
     | #[.ExternApp #[ref]] => some (.SemEffectPure ref)
     | _ => none
@@ -76,25 +76,25 @@ private def dataArrayStUnsafeFreeze : ForeignSemantics :=
   (qualified "Data.Array.ST" "unsafeFreeze", unsafeSTCoerce)
 
 private def dataBoundedTopInt : ForeignSemantics :=
-  (qualified "Data.Bounded" "topInt", fun _ _ spine => if spine.isEmpty then some (litInt 2147483647) else none)
+  (qualified "Data.Bounded" "topInt", fun _ _ _ spine => if spine.isEmpty then some (litInt 2147483647) else none)
 
 private def dataBoundedBottomInt : ForeignSemantics :=
-  (qualified "Data.Bounded" "bottomInt", fun _ _ spine => if spine.isEmpty then some (litInt (-2147483648)) else none)
+  (qualified "Data.Bounded" "bottomInt", fun _ _ _ spine => if spine.isEmpty then some (litInt (-2147483648)) else none)
 
 private def dataBoundedTopNumber : ForeignSemantics :=
-  (qualified "Data.Bounded" "topNumber", fun _ _ spine => if spine.isEmpty then some (litNumber posInf) else none)
+  (qualified "Data.Bounded" "topNumber", fun _ _ _ spine => if spine.isEmpty then some (litNumber posInf) else none)
 
 private def dataBoundedBottomNumber : ForeignSemantics :=
-  (qualified "Data.Bounded" "bottomNumber", fun _ _ spine => if spine.isEmpty then some (litNumber negInf) else none)
+  (qualified "Data.Bounded" "bottomNumber", fun _ _ _ spine => if spine.isEmpty then some (litNumber negInf) else none)
 
 private def dataBoundedTopChar : ForeignSemantics :=
-  (qualified "Data.Bounded" "topChar", fun _ _ spine => if spine.isEmpty then some (litChar (Char.ofNat 0x10FFFF)) else none)
+  (qualified "Data.Bounded" "topChar", fun _ _ _ spine => if spine.isEmpty then some (litChar (Char.ofNat 0x10FFFF)) else none)
 
 private def dataBoundedBottomChar : ForeignSemantics :=
-  (qualified "Data.Bounded" "bottomChar", fun _ _ spine => if spine.isEmpty then some (litChar '\x00') else none)
+  (qualified "Data.Bounded" "bottomChar", fun _ _ _ spine => if spine.isEmpty then some (litChar '\x00') else none)
 
 private def dataEnumToCharCode : ForeignSemantics :=
-  (qualified "Data.Enum" "toCharCode", fun _ _ spine =>
+  (qualified "Data.Enum" "toCharCode", fun _ _ _ spine =>
     match spine with
     | #[.ExternApp #[.NeutLit (.LitChar c)]] => some (litInt (Int.ofNat c.val.toNat))
     | _ => none)
@@ -120,12 +120,12 @@ private def dataShowShowCharImpl : ForeignSemantics :=
     | _ => none))
 
 private def dataShowShowArrayImpl : ForeignSemantics :=
-  (qualified "Data.Show" "showArrayImpl", fun env _ spine =>
+  (qualified "Data.Show" "showArrayImpl", fun fuel env _ spine =>
     match spine with
     | #[.ExternApp #[showDict, .NeutLit (.LitArray arr)]] =>
         let evalEnv := mkEvalEnv env
-        let appendStrings (l r : BackendSemantics) := evalPrimOp evalEnv (.Op2 .OpStringAppend l r)
-        let showVal (value : BackendSemantics) := evalApp evalEnv showDict #[value]
+        let appendStrings (l r : BackendSemantics) := evalPrimOp fuel evalEnv (.Op2 .OpStringAppend l r)
+        let showVal (value : BackendSemantics) := evalApp fuel evalEnv showDict #[value]
         match foldr1Array (fun next acc => appendStrings (showVal next) (appendStrings (litString ",") acc))
             (fun last => appendStrings (showVal last) (litString "]")) arr with
         | some tail => some (appendStrings (litString "[") tail)
@@ -133,10 +133,10 @@ private def dataShowShowArrayImpl : ForeignSemantics :=
     | _ => none)
 
 private def dataUnitUnit : ForeignSemantics :=
-  (qualified "Data.Unit" "unit", fun _ _ spine => if spine.isEmpty then some .NeutPrimUndefined else none)
+  (qualified "Data.Unit" "unit", fun _ _ _ spine => if spine.isEmpty then some .NeutPrimUndefined else none)
 
 private def foreignObjectMember : ForeignSemantics :=
-  (qualified "Foreign.Object" "member", fun _ qual spine =>
+  (qualified "Foreign.Object" "member", fun _ _ qual spine =>
     if spine.isEmpty then some (.NeutStop qual) else none)
 
 private def foreignObjectStUnsafeUnsafeFreeze : ForeignSemantics :=

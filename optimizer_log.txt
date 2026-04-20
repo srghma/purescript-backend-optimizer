@@ -1,0 +1,501 @@
+[1/438] Control.Semigroupoid
+[2/438] Control.Category
+[3/438] Data.Boolean
+[4/438] Type.Proxy
+[5/438] Data.Symbol
+[6/438] Data.Unit
+[7/438] Record.Unsafe
+[8/438] Data.HeytingAlgebra
+[9/438] Data.Void
+[10/438] Data.Eq
+[11/438] Data.Semigroup
+[12/438] Data.Show
+[13/438] Data.Ordering
+[14/438] Data.Semiring
+[15/438] Data.Ring
+[16/438] Data.Ord
+[17/438] Data.Function
+[18/438] Data.Functor
+[19/438] Control.Apply
+[20/438] Control.Applicative
+[21/438] Control.Bind
+[22/438] Control.Monad
+[23/438] Data.Bounded
+[24/438] Data.BooleanAlgebra
+[25/438] Data.CommutativeRing
+[26/438] Data.EuclideanRing
+[27/438] Data.Monoid
+[28/438] Data.DivisionRing
+[29/438] Data.Field
+[30/438] Data.NaturalTransformation
+[31/438] Prelude
+[32/438] Data.Monoid.Multiplicative
+[33/438] Data.Function.Uncurried
+[34/438] Record.Unsafe.Union
+[35/438] Data.Generic.Rep
+[36/438] Data.Bounded.Generic
+[37/438] Control.Alt
+[38/438] Control.Plus
+[39/438] Control.Alternative
+[40/438] Control.MonadPlus
+[41/438] Control.Extend
+[42/438] Data.Monoid.Additive
+[43/438] Control.Comonad
+[44/438] Data.Monoid.Conj
+[45/438] Data.Monoid.Disj
+[46/438] Data.Monoid.Dual
+[47/438] Data.Monoid.Endo
+[48/438] Data.Semigroup.First
+[49/438] Data.Semigroup.Last
+[50/438] Unsafe.Coerce
+[51/438] Safe.Coerce
+[52/438] Data.Newtype
+[53/438] Data.Monoid.Alternate
+[54/438] Data.Functor.Invariant
+[55/438] Data.Maybe
+[56/438] Data.Either
+[57/438] Control.Lazy
+[58/438] Data.Tuple
+[59/438] Data.Const
+[60/438] Data.Functor.App
+[61/438] Data.Functor.Compose
+[62/438] Data.Bifunctor
+[63/438] Data.Functor.Coproduct
+[64/438] Data.Functor.Product
+[65/438] Data.Identity
+[66/438] Data.Maybe.First
+[67/438] Data.Maybe.Last
+[68/438] Data.Foldable
+[69/438] Data.Traversable.Accum
+[70/438] Data.Traversable.Accum.Internal
+[71/438] Data.Traversable
+[72/438] Data.Ord.Max
+[73/438] Data.Ord.Min
+[74/438] Data.Semigroup.Foldable
+[75/438] Data.Semigroup.Traversable
+[76/438] Partial
+[77/438] Partial.Unsafe
+[78/438] Data.Unfoldable1
+[79/438] Data.Unfoldable
+[80/438] Data.Enum
+[81/438] Data.Enum.Generic
+[82/438] Effect
+[83/438] Effect.Ref
+[84/438] Control.Monad.Rec.Class
+[85/438] Control.Monad.ST.Internal
+[86/438] Control.Monad.ST
+[87/438] Control.Monad.ST.Uncurried
+[88/438] Data.Array.ST
+[89/438] Snapshot.STArray01
+[90/438] Control.Monad.Cont.Class
+[91/438] Effect.Exception
+[92/438] Control.Monad.Error.Class
+[93/438] Control.Monad.Reader.Class
+[94/438] Control.Monad.ST.Global
+[95/438] Control.Monad.ST.Class
+[96/438] Control.Monad.State.Class
+[97/438] Control.Monad.Trans.Class
+[98/438] Control.Monad.Writer.Class
+[99/438] Effect.Class
+[100/438] Control.Monad.Identity.Trans
+[101/438] Control.Comonad.Trans.Class
+[102/438] Data.FunctorWithIndex
+[103/438] Data.FoldableWithIndex
+[104/438] Data.TraversableWithIndex
+[105/438] Control.Comonad.Env.Trans
+[106/438] Control.Monad.RWS.Trans
+[107/438] Control.Monad.RWS
+[108/438] Control.Monad.ST.Ref
+[109/438] Snapshot.STLoops03
+[110/438] Assert
+[111/438] Data.Array.NonEmpty.Internal
+[112/438] Data.Array.ST.Iterator
+[113/438] Data.Array
+[114/438] Snapshot.InlineArrayIndex
+[115/438] Snapshot.STLoops02
+[116/438] Snapshot.Html
+[117/438] Data.String.Pattern
+[118/438] Data.String.Common
+[119/438] Data.Ord.Down
+[120/438] Snapshot.CasePartial
+[121/438] Control.Biapply
+[122/438] Control.Comonad.Store.Trans
+[123/438] Control.Comonad.Traced.Trans
+[124/438] Control.Comonad.Store.Class
+[125/438] Control.Comonad.Store
+[126/438] Control.Comonad.Env.Class
+[127/438] Control.Comonad.Env
+[128/438] Control.Comonad.Traced.Class
+[129/438] Data.Ring.Generic
+[130/438] Snapshot.UncurriedFns01
+[131/438] Data.Lazy
+[132/438] Control.Monad.List.Trans
+[133/438] Type.Data.Boolean
+[134/438] Type.Data.Ordering
+[135/438] Type.Data.Symbol
+[136/438] Type.Equality
+[137/438] Type.RowList
+[138/438] Data.Reflectable
+[139/438] Snapshot.PrimOpString01
+[140/438] Data.NonEmpty
+[141/438] Data.Array.NonEmpty
+[142/438] Snapshot.PrimOpArray01
+[143/438] Snapshot.KnownConstructors04
+[144/438] Data.Show.Generic
+[145/438] Data.HeytingAlgebra.Generic
+[146/438] Foreign.Object.ST
+[147/438] Type.Row.Homogeneous
+[148/438] Foreign.Object
+[149/438] Foreign.Object.ST.Unsafe
+[150/438] Record.Builder
+[151/438] Snapshot.EtaReduceRegression01
+[152/438] Data.Distributive
+[153/438] Data.Functor.Contravariant
+[154/438] Data.Profunctor
+[155/438] Data.Profunctor.Closed
+[156/438] Data.Profunctor.Strong
+[157/438] Data.Functor.Costar
+[158/438] Data.Lens.Internal.Grating
+[159/438] Data.Lens.Internal.Zipping
+[160/438] Control.Biapplicative
+[161/438] Data.Functor.Clown
+[162/438] Data.Functor.Flip
+[163/438] Data.Profunctor.Choice
+[164/438] Data.Functor.Joker
+[165/438] Data.Functor.Product2
+[166/438] Data.Bifoldable
+[167/438] Data.Bitraversable
+[168/438] Data.Profunctor.Star
+[169/438] Data.Lens.Internal.Wander
+[170/438] Data.Lens.Internal.Bazaar
+[171/438] Data.Lens.Internal.Exchange
+[172/438] Data.Profunctor.Cochoice
+[173/438] Data.Lens.Internal.Forget
+[174/438] Data.Lens.Internal.Indexed
+[175/438] Data.Lens.Internal.Market
+[176/438] Data.Profunctor.Costrong
+[177/438] Data.Lens.Internal.Re
+[178/438] Data.Lens.Internal.Shop
+[179/438] Data.Lens.Internal.Stall
+[180/438] Data.Lens.Internal.Tagged
+[181/438] Data.Lens.Types
+[182/438] Data.Lens.Grate
+[183/438] Control.Monad.Gen.Class
+[184/438] Control.Monad.Gen
+[185/438] Data.Int.Bits
+[186/438] Data.Number
+[187/438] Data.Int
+[188/438] Data.String.Unsafe
+[189/438] Data.String.CodeUnits
+[190/438] Data.String.CodePoints
+[191/438] Data.String
+[192/438] Data.String.NonEmpty.Internal
+[193/438] Snapshot.STArray02
+[194/438] Data.Exists
+[195/438] Data.List.Types
+[196/438] Data.List.Internal
+[197/438] Data.List
+[198/438] Snapshot.Fusion02
+[199/438] Data.String.NonEmpty.CodeUnits
+[200/438] Snapshot.TopLevelHygiene01
+[201/438] Effect.Console
+[202/438] Effect.Class.Console
+[203/438] Snapshot.HelloWorld01
+[204/438] Control.Monad.Writer.Trans
+[205/438] Data.Comparison
+[206/438] Control.Monad.Gen.Common
+[207/438] Data.Array.Partial
+[208/438] Data.Functor.Product.Nested
+[209/438] Snapshot.InlineDirectivePropSpine01
+[210/438] Snapshot.VanLaarhovenTraversals01
+[211/438] Snapshot.PrimOpChar02
+[212/438] Snapshot.Cps02
+[213/438] Snapshot.InlineCase02
+[214/438] Snapshot.InlineReferencePrimOpBoolean
+[215/438] Snapshot.EffectBind04
+[216/438] Effect.Uncurried
+[217/438] Foreign.Object.Unsafe
+[218/438] Snapshot.HalogenVDomST01
+[219/438] Snapshot.HalogenVDomST02
+[220/438] Data.List.Lazy.Types
+[221/438] Data.Ord.Generic
+[222/438] Data.Lens.Prism
+[223/438] Data.Lens.Prism.Either
+[224/438] Control.Monad.State.Trans
+[225/438] Data.Lens.Internal.Focusing
+[226/438] Data.Lens.Zoom
+[227/438] Snapshot.AssocIntOps
+[228/438] Snapshot.EffectRefs02
+[229/438] Data.Profunctor.Join
+[230/438] Snapshot.EffectLoops02
+[231/438] Data.Number.Approximate
+[232/438] Data.Lens.Lens
+[233/438] Data.Lens.Lens.Tuple
+[234/438] Snapshot.CaseNewtype
+[235/438] Data.Op
+[236/438] Snapshot.STArray05
+[237/438] Data.String.CaseInsensitive
+[238/438] Data.Lens.Getter
+[239/438] Snapshot.EffectRefs01
+[240/438] Data.Lens.Iso
+[241/438] Snapshot.InlineReferenceOpArrayLength
+[242/438] Snapshot.EscapeIdentifiers
+[243/438] Snapshot.AssocNumberOps
+[244/438] Control.Monad.State
+[245/438] Snapshot.KnownConstructors03
+[246/438] Snapshot.KnownConstructors06
+[247/438] Data.Lens.Lens.Unit
+[248/438] Data.Lens.Prism.Maybe
+[249/438] Data.Lens.Common
+[250/438] Data.Lens.Fold
+[251/438] Data.Lens.Setter
+[252/438] Data.Lens.Iso.Newtype
+[253/438] Data.Lens.Indexed
+[254/438] Data.Lens.Traversal
+[255/438] Data.Lens
+[256/438] Record
+[257/438] Data.Lens.Record
+[258/438] Snapshot.PrimOpBoolean02
+[259/438] Snapshot.CaseGuarded
+[260/438] Effect.Unsafe
+[261/438] Snapshot.UnsafePerformEffect
+[262/438] Snapshot.STRun01
+[263/438] Snapshot.Tco02
+[264/438] Data.String.Regex.Flags
+[265/438] Data.String.Regex
+[266/438] Data.Char
+[267/438] Snapshot.BackendSemantics02
+[268/438] Data.Equivalence
+[269/438] Data.Predicate
+[270/438] Data.Divide
+[271/438] Data.Divisible
+[272/438] Snapshot.PrimOpInt01
+[273/438] Data.Decide
+[274/438] Snapshot.EffectBind02
+[275/438] Data.Lens.AffineTraversal
+[276/438] Data.Map.Internal
+[trace-module] start Data.Map.Internal
+[trace-module] parseDirectiveHeader Data.Map.Internal
+[trace-module] buildDataTypes Data.Map.Internal
+[trace-module] rawBindings:start Data.Map.Internal
+[trace-module] binding:start Data.Map.Internal add
+[trace-module] binding:done Data.Map.Internal add
+[trace-module] binding:start Data.Map.Internal greaterThan
+[trace-module] binding:done Data.Map.Internal greaterThan
+[trace-module] binding:start Data.Map.Internal lessThanOrEq
+[trace-module] binding:done Data.Map.Internal lessThanOrEq
+[trace-module] binding:start Data.Map.Internal append
+[trace-module] binding:done Data.Map.Internal append
+[trace-module] binding:start Data.Map.Internal show
+[trace-module] binding:done Data.Map.Internal show
+[trace-module] binding:start Data.Map.Internal map
+[trace-module] binding:done Data.Map.Internal map
+[trace-module] binding:start Data.Map.Internal compose
+[trace-module] binding:done Data.Map.Internal compose
+[trace-module] binding:start Data.Map.Internal conj
+[trace-module] binding:done Data.Map.Internal conj
+[trace-module] binding:start Data.Map.Internal identity
+[trace-module] binding:done Data.Map.Internal identity
+[trace-module] binding:start Data.Map.Internal eq
+[trace-module] binding:done Data.Map.Internal eq
+[trace-module] binding:start Data.Map.Internal lessThan
+[trace-module] binding:done Data.Map.Internal lessThan
+[trace-module] binding:start Data.Map.Internal abs
+[trace-module] binding:done Data.Map.Internal abs
+[trace-module] binding:start Data.Map.Internal sub
+[trace-module] binding:done Data.Map.Internal sub
+[trace-module] binding:start Data.Map.Internal disj
+[trace-module] binding:done Data.Map.Internal disj
+[trace-module] binding:start Data.Map.Internal Leaf
+[trace-module] binding:done Data.Map.Internal Leaf
+[trace-module] binding:start Data.Map.Internal Node
+[trace-module] binding:done Data.Map.Internal Node
+[trace-module] binding:start Data.Map.Internal IterLeaf
+[trace-module] binding:done Data.Map.Internal IterLeaf
+[trace-module] binding:start Data.Map.Internal IterEmit
+[trace-module] binding:done Data.Map.Internal IterEmit
+[trace-module] binding:start Data.Map.Internal IterNode
+[trace-module] binding:done Data.Map.Internal IterNode
+[trace-module] binding:start Data.Map.Internal IterDone
+[trace-module] binding:done Data.Map.Internal IterDone
+[trace-module] binding:start Data.Map.Internal IterNext
+[trace-module] binding:done Data.Map.Internal IterNext
+[trace-module] binding:start Data.Map.Internal Split
+[trace-module] binding:done Data.Map.Internal Split
+[trace-module] binding:start Data.Map.Internal SplitLast
+[trace-module] binding:done Data.Map.Internal SplitLast
+[trace-module] binding:start Data.Map.Internal unsafeNode
+[trace-module] binding:done Data.Map.Internal unsafeNode
+[trace-module] binding:start Data.Map.Internal toMapIter
+[trace-module] binding:done Data.Map.Internal toMapIter
+[trace-module] binding:start Data.Map.Internal stepWith
+[trace-module] binding:done Data.Map.Internal stepWith
+[trace-module] binding:start Data.Map.Internal size
+[trace-module] binding:done Data.Map.Internal size
+[trace-module] binding:start Data.Map.Internal singleton
+[trace-module] binding:done Data.Map.Internal singleton
+[trace-module] binding:start Data.Map.Internal unsafeBalancedNode
+[trace-module] binding:done Data.Map.Internal unsafeBalancedNode
+[trace-module] binding:start Data.Map.Internal unsafeSplit
+[trace-module] binding:done Data.Map.Internal unsafeSplit
+[trace-module] binding:start Data.Map.Internal unsafeSplitLast
+[trace-module] binding:done Data.Map.Internal unsafeSplitLast
+[trace-module] binding:start Data.Map.Internal unsafeJoinNodes
+[trace-module] binding:done Data.Map.Internal unsafeJoinNodes
+[trace-module] binding:start Data.Map.Internal unsafeDifference
+[trace-module] binding:done Data.Map.Internal unsafeDifference
+[trace-module] binding:start Data.Map.Internal unsafeIntersectionWith
+[trace-module] binding:done Data.Map.Internal unsafeIntersectionWith
+[trace-module] binding:start Data.Map.Internal unsafeUnionWith
+[trace-module] binding:done Data.Map.Internal unsafeUnionWith
+[trace-module] binding:start Data.Map.Internal unionWith
+[trace-module] binding:done Data.Map.Internal unionWith
+[trace-module] binding:start Data.Map.Internal union
+[trace-module] binding:done Data.Map.Internal union
+[trace-module] binding:start Data.Map.Internal update
+[trace-module] binding:done Data.Map.Internal update
+[trace-module] binding:start Data.Map.Internal showTree
+[trace-module] binding:done Data.Map.Internal showTree
+[trace-module] binding:start Data.Map.Internal semigroupMap
+[trace-module] binding:done Data.Map.Internal semigroupMap
+[trace-module] binding:start Data.Map.Internal semigroupMap1
+[trace-module] binding:done Data.Map.Internal semigroupMap1
+[trace-module] binding:start Data.Map.Internal pop
+[trace-module] binding:done Data.Map.Internal pop
+[trace-module] binding:start Data.Map.Internal member
+[trace-module] binding:done Data.Map.Internal member
+[trace-module] binding:start Data.Map.Internal mapMaybeWithKey
+[trace-module] binding:done Data.Map.Internal mapMaybeWithKey
+[trace-module] binding:start Data.Map.Internal mapMaybe
+[trace-module] binding:done Data.Map.Internal mapMaybe
+[trace-module] binding:start Data.Map.Internal lookupLE
+[trace-module] binding:done Data.Map.Internal lookupLE
+[trace-module] binding:start Data.Map.Internal lookupGE
+[trace-module] binding:done Data.Map.Internal lookupGE
+[trace-module] binding:start Data.Map.Internal lookup
+[trace-module] binding:done Data.Map.Internal lookup
+[trace-module] binding:start Data.Map.Internal iterMapU
+[trace-module] binding:done Data.Map.Internal iterMapU
+[trace-module] binding:start Data.Map.Internal stepUnorderedCps
+[trace-module] binding:done Data.Map.Internal stepUnorderedCps
+[trace-module] binding:start Data.Map.Internal stepUnfoldrUnordered
+[trace-module] binding:done Data.Map.Internal stepUnfoldrUnordered
+[trace-module] binding:start Data.Map.Internal toUnfoldableUnordered
+[trace-module] binding:done Data.Map.Internal toUnfoldableUnordered
+[trace-module] binding:start Data.Map.Internal stepUnordered
+[trace-module] binding:done Data.Map.Internal stepUnordered
+[trace-module] binding:start Data.Map.Internal iterMapR
+[trace-module] binding:done Data.Map.Internal iterMapR
+[trace-module] binding:start Data.Map.Internal stepDescCps
+[trace-module] binding:done Data.Map.Internal stepDescCps
+[trace-module] binding:start Data.Map.Internal stepDesc
+[trace-module] binding:done Data.Map.Internal stepDesc
+[trace-module] binding:start Data.Map.Internal iterMapL
+[trace-module] binding:done Data.Map.Internal iterMapL
+[trace-module] binding:start Data.Map.Internal stepAscCps
+[trace-module] binding:done Data.Map.Internal stepAscCps
+[trace-module] binding:start Data.Map.Internal stepAsc
+[trace-module] binding:done Data.Map.Internal stepAsc
+[trace-module] binding:start Data.Map.Internal eqMapIter
+[trace-module] binding:done Data.Map.Internal eqMapIter
+[trace-module] binding:start Data.Map.Internal ordMapIter
+[trace-module] binding:done Data.Map.Internal ordMapIter
+[trace-module] binding:start Data.Map.Internal stepUnfoldr
+[trace-module] binding:done Data.Map.Internal stepUnfoldr
+[trace-module] binding:start Data.Map.Internal toUnfoldable
+[trace-module] binding:done Data.Map.Internal toUnfoldable
+[trace-module] binding:start Data.Map.Internal toUnfoldable1
+[trace-module] binding:done Data.Map.Internal toUnfoldable1
+[trace-module] binding:start Data.Map.Internal showMap
+[trace-module] binding:done Data.Map.Internal showMap
+[trace-module] binding:start Data.Map.Internal isSubmap
+[trace-module] binding:done Data.Map.Internal isSubmap
+[trace-module] binding:start Data.Map.Internal isEmpty
+[trace-module] binding:done Data.Map.Internal isEmpty
+[trace-module] binding:start Data.Map.Internal intersectionWith
+[trace-module] binding:done Data.Map.Internal intersectionWith
+[trace-module] binding:start Data.Map.Internal intersection
+[trace-module] binding:done Data.Map.Internal intersection
+[trace-module] binding:start Data.Map.Internal insertWith
+[trace-module] binding:done Data.Map.Internal insertWith
+[trace-module] binding:start Data.Map.Internal insert
+[trace-module] binding:done Data.Map.Internal insert
+[trace-module] binding:start Data.Map.Internal functorMap
+[trace-module] binding:done Data.Map.Internal functorMap
+[trace-module] binding:start Data.Map.Internal functorWithIndexMap
+[trace-module] binding:done Data.Map.Internal functorWithIndexMap
+[trace-module] binding:start Data.Map.Internal foldableMap
+[trace-module] binding:done Data.Map.Internal foldableMap
+[trace-module] binding:start Data.Map.Internal foldableWithIndexMap
+[trace-module] binding:done Data.Map.Internal foldableWithIndexMap
+[trace-module] binding:start Data.Map.Internal keys
+[trace-module] binding:done Data.Map.Internal keys
+[trace-module] binding:start Data.Map.Internal traversableMap
+[trace-module] binding:done Data.Map.Internal traversableMap
+[trace-module] binding:start Data.Map.Internal traversableWithIndexMap
+[trace-module] binding:done Data.Map.Internal traversableWithIndexMap
+[trace-module] binding:start Data.Map.Internal values
+[trace-module] binding:done Data.Map.Internal values
+[trace-module] binding:start Data.Map.Internal foldSubmapBy
+[trace-module] binding:done Data.Map.Internal foldSubmapBy
+[trace-module] binding:start Data.Map.Internal foldSubmap
+[trace-module] binding:done Data.Map.Internal foldSubmap
+[trace-module] binding:start Data.Map.Internal findMin
+[trace-module] binding:done Data.Map.Internal findMin
+[trace-module] binding:start Data.Map.Internal lookupGT
+[trace-module] binding:done Data.Map.Internal lookupGT
+[trace-module] binding:start Data.Map.Internal findMax
+[trace-module] binding:done Data.Map.Internal findMax
+[trace-module] binding:start Data.Map.Internal lookupLT
+[trace-module] binding:done Data.Map.Internal lookupLT
+[trace-module] binding:start Data.Map.Internal filterWithKey
+[trace-module] binding:done Data.Map.Internal filterWithKey
+[trace-module] binding:start Data.Map.Internal filterKeys
+[trace-module] binding:done Data.Map.Internal filterKeys
+[trace-module] binding:start Data.Map.Internal filter
+[trace-module] binding:done Data.Map.Internal filter
+[trace-module] binding:start Data.Map.Internal eqMap
+[trace-module] binding:done Data.Map.Internal eqMap
+[trace-module] binding:start Data.Map.Internal ordMap
+[trace-module] binding:done Data.Map.Internal ordMap
+[trace-module] binding:start Data.Map.Internal eq1Map
+[trace-module] binding:done Data.Map.Internal eq1Map
+[trace-module] binding:start Data.Map.Internal ord1Map
+[trace-module] binding:done Data.Map.Internal ord1Map
+[trace-module] binding:start Data.Map.Internal empty
+[trace-module] binding:done Data.Map.Internal empty
+[trace-module] binding:start Data.Map.Internal fromFoldable
+[trace-module] binding:done Data.Map.Internal fromFoldable
+[trace-module] binding:start Data.Map.Internal fromFoldableWith
+[trace-module] binding:done Data.Map.Internal fromFoldableWith
+[trace-module] binding:start Data.Map.Internal fromFoldableWithIndex
+[trace-module] binding:done Data.Map.Internal fromFoldableWithIndex
+[trace-module] binding:start Data.Map.Internal monoidSemigroupMap
+[trace-module] binding:done Data.Map.Internal monoidSemigroupMap
+[trace-module] binding:start Data.Map.Internal submap
+[trace-module] binding:done Data.Map.Internal submap
+[trace-module] binding:start Data.Map.Internal unions
+[trace-module] binding:done Data.Map.Internal unions
+[trace-module] binding:start Data.Map.Internal difference
+[trace-module] binding:done Data.Map.Internal difference
+[trace-module] binding:start Data.Map.Internal delete
+[trace-module] binding:done Data.Map.Internal delete
+[trace-module] binding:start Data.Map.Internal checkValid
+[trace-module] binding:done Data.Map.Internal checkValid
+[trace-module] binding:start Data.Map.Internal catMaybes
+[trace-module] binding:done Data.Map.Internal catMaybes
+[trace-module] binding:start Data.Map.Internal applyMap
+[trace-module] binding:done Data.Map.Internal applyMap
+[trace-module] binding:start Data.Map.Internal bindMap
+[trace-module] binding:done Data.Map.Internal bindMap
+[trace-module] binding:start Data.Map.Internal anyWithKey
+[trace-module] binding:done Data.Map.Internal anyWithKey
+[trace-module] binding:start Data.Map.Internal any
+[trace-module] binding:done Data.Map.Internal any
+[trace-module] binding:start Data.Map.Internal alter
+[trace-module] binding:done Data.Map.Internal alter
+[trace-module] binding:start Data.Map.Internal altMap
+[trace-module] binding:done Data.Map.Internal altMap
+[trace-module] binding:start Data.Map.Internal plusMap
+[trace-module] binding:done Data.Map.Internal plusMap
+[trace-module] optimizeModuleBindings:start Data.Map.Internal

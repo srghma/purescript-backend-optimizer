@@ -57,7 +57,7 @@ instance : Mul ResultTerm where
   mul a b := match a, b with | .Unknown, _ | _, .Unknown => .Unknown | _, _ => .KnownNeutral
 instance : One ResultTerm where one := .KnownNeutral
 
-structure BackendAnalysis where
+structure BackendAnalysis : Type where
   usages : Std.TreeMap Level Usage
   size : Nat
   complexity : Complexity

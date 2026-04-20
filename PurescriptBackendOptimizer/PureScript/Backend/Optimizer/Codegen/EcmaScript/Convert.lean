@@ -444,34 +444,40 @@ mutual
         | .Fail msg => build (.EsRuntime .EsFail)
 
   partial def codegenBlockStatements (inliner : Inliner) (env : CodegenEnv) (mode : BlockMode) (tcoExpr : TcoExpr) : Array EsExpr :=
-    match tcoExpr with
-    | .TcoExpr _ syn =>
-        match syn with
-        | .Let ident lvl value body =>
-            let (ident', env') := freshName .RefStrict ident lvl env
-            #[build (EsSyntax.EsLet #[(ToEsIdent.toEsIdent (α := Ident) ident', some (codegenExpr inliner env value))])] ++ codegenBlockStatements inliner env' mode body
-        | .LetRec lvl bindings body =>
-            let (identPairs, env') := freshBindingGroup .RefStrict lvl env bindings
-            let esBindings := identPairs.map (fun pair => (ToEsIdent.toEsIdent (α := Ident) pair.fst, some (codegenExpr inliner env' pair.snd)))
-            #[build (EsSyntax.EsLet esBindings)] ++ codegenBlockStatements inliner env' mode body
-        | .Branch (branches : Array (Pair TcoExpr)) default =>
-            let esBranches := branches.map (fun (p : Pair TcoExpr) => (codegenExpr inliner env p.fst, codegenBlockStatements inliner env mode p.snd))
-            let defaultBlock := codegenBlockStatements inliner env mode default
-            let ifElse := esBranches.foldr (init := defaultBlock) (fun (pair : EsExpr × Array EsExpr) acc => #[build (EsSyntax.EsIfElse pair.fst pair.snd acc)])
-            ifElse
-        | _ =>
-            let esExpr := codegenExpr inliner env (.TcoExpr ∅ syn)
-            if mode.effect then
-                match syn with
-                | .EffectBind ident lvl value body =>
-                    let (ident', env') := freshName .RefStrict ident lvl env
-                    #[build (EsSyntax.EsLet #[(ToEsIdent.toEsIdent (α := Ident) ident', some (build (EsSyntax.EsCall (codegenExpr inliner env value) #[])))])] ++ codegenBlockStatements inliner env' mode body
-                | .EffectPure .. | .EffectDefer .. =>
-                    #[build (EsSyntax.EsReturn (some (build (EsSyntax.EsCall esExpr #[]))))]
-                | _ =>
-                    #[build (EsSyntax.EsReturn (some esExpr))]
-            else
-                #[build (EsSyntax.EsReturn (some esExpr))]
+    let rec go (env' : CodegenEnv) (te : TcoExpr) (acc : Array EsExpr) : Array EsExpr :=
+      match te with
+      | .TcoExpr _ syn =>
+          match syn with
+          | .Let ident lvl value body =>
+              let (ident', env'') := freshName .RefStrict ident lvl env'
+              let letStmt := build (EsSyntax.EsLet #[(ToEsIdent.toEsIdent (α := Ident) ident', some (codegenExpr inliner env' value))])
+              go env'' body (acc.push letStmt)
+          | .LetRec lvl bindings body =>
+              let (identPairs, env'') := freshBindingGroup .RefStrict lvl env' bindings
+              let esBindings := identPairs.map (fun pair => (ToEsIdent.toEsIdent (α := Ident) pair.fst, some (codegenExpr inliner env'' pair.snd)))
+              let letStmt := build (EsSyntax.EsLet esBindings)
+              go env'' body (acc.push letStmt)
+          | .Branch (branches : Array (Pair TcoExpr)) default =>
+              let esBranches := branches.map (fun (p : Pair TcoExpr) => (codegenExpr inliner env' p.fst, codegenBlockStatements inliner env' mode p.snd))
+              let defaultBlock := codegenBlockStatements inliner env' mode default
+              let ifElse := esBranches.foldr (init := defaultBlock) (fun (pair : EsExpr × Array EsExpr) accInner => #[build (EsSyntax.EsIfElse pair.fst pair.snd accInner)])
+              acc.append ifElse
+          | _ =>
+              if mode.effect then
+                  match syn with
+                  | .EffectBind ident lvl value body =>
+                      let (ident', env'') := freshName .RefStrict ident lvl env'
+                      let letStmt := build (EsSyntax.EsLet #[(ToEsIdent.toEsIdent (α := Ident) ident', some (build (EsSyntax.EsCall (codegenExpr inliner env' value) #[])))])
+                      go env'' body (acc.push letStmt)
+                  | .EffectPure value =>
+                      acc.push (build (EsSyntax.EsReturn (some (build (EsSyntax.EsCall (codegenExpr inliner env' value) #[])))))
+                  | .EffectDefer value =>
+                      acc.push (build (EsSyntax.EsReturn (some (build (EsSyntax.EsCall (codegenExpr inliner env' value) #[])))))
+                  | _ =>
+                      acc.push (build (EsSyntax.EsReturn (some (codegenExpr inliner env' (.TcoExpr ∅ syn)))))
+              else
+                  acc.push (build (EsSyntax.EsReturn (some (codegenExpr inliner env' (.TcoExpr ∅ syn)))))
+    go env tcoExpr #[]
 
   partial def codegenTopLevelBindingGroup (inliner : Inliner) (env : CodegenEnv) (group : BackendBindingGroup) : Array EsExpr × CodegenEnv :=
     let env' :=

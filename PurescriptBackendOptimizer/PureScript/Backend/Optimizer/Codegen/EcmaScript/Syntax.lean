@@ -186,19 +186,20 @@ instance : ToEsIdent EsIdent where
 
 structure PrintOptions where
   pureAnns : Bool
+  selfModule : Option ModuleName
 
-def defaultPrintOptions : PrintOptions := { pureAnns := true }
+def defaultPrintOptions : PrintOptions := { pureAnns := true, selfModule := none }
 
-private def joinComma (xs : List String) : String :=
-  String.intercalate ", " xs
+private def joinComma (xs : List Std.Format) : Std.Format :=
+  Std.Format.joinSep xs (Std.Format.text ", ")
 
-private def joinLines (xs : List String) : String :=
-  String.intercalate "\n" xs
+private def joinLines (xs : List Std.Format) : Std.Format :=
+  Std.Format.joinSep xs Std.Format.line
 
 private def formatOptions : Lean.Options :=
   (Lean.Options.empty.insert `format.indent (.ofNat 2)).insert `format.width (.ofNat 120)
 
-private def renderFormat (doc : Std.Format) : String :=
+def renderFormat (doc : Std.Format) : String :=
   Std.Format.pretty' doc formatOptions
 
 private def textDoc (s : String) : Std.Format :=
@@ -243,64 +244,70 @@ mutual
     else
       textDoc "{"
         ++ Std.Format.line
-        ++ Std.Format.nest 2 (joinLineDocs (body.toList.map fun stmt => textDoc (printStatement opts stmt)))
+        ++ Std.Format.nest 2 (joinLineDocs (body.toList.map fun stmt => printStatement opts stmt))
         ++ Std.Format.line
         ++ textDoc "}"
 
-  partial def print (opts : PrintOptions) : EsSyntax → String
-    | EsSyntax.EsString value => esEscapeString value
-    | EsSyntax.EsNumber value => toString value
-    | EsSyntax.EsInt value => toString value
-    | EsSyntax.EsBoolean true => "true"
-    | EsSyntax.EsBoolean false => "false"
+  partial def print (opts : PrintOptions) : EsSyntax → Std.Format
+    | EsSyntax.EsString value => textDoc (esEscapeString value)
+    | EsSyntax.EsNumber value => textDoc (toString value)
+    | EsSyntax.EsInt value => textDoc (toString value)
+    | EsSyntax.EsBoolean true => textDoc "true"
+    | EsSyntax.EsBoolean false => textDoc "false"
     | EsSyntax.EsArray elements =>
-        "[" ++ joinComma (elements.toList.map fun e =>
+        textDoc "[" ++ joinComma (elements.toList.map fun e =>
           match e with
           | .EsArrayValue value => print opts (HasSyntax.syntaxOf value)
-          | .EsArraySpread value => "..." ++ print opts (HasSyntax.syntaxOf value)) ++ "]"
+          | .EsArraySpread value => textDoc "..." ++ print opts (HasSyntax.syntaxOf value)) ++ textDoc "]"
     | EsSyntax.EsObject elements =>
-        "{" ++ joinComma (elements.toList.map fun e =>
+        textDoc "{" ++ joinComma (elements.toList.map fun e =>
           match e with
-          | .EsObjectPun ident => printIdentString ident
-          | .EsObjectField field value => (esEscapeProp field).getD field ++ ": " ++ print opts (HasSyntax.syntaxOf value)
-          | .EsObjectSpread value => "..." ++ print opts (HasSyntax.syntaxOf value)) ++ "}"
-    | EsSyntax.EsAccess expr prop => print opts (HasSyntax.syntaxOf expr) ++ "." ++ esEscapeSpecial prop
-    | EsSyntax.EsIndex expr index => print opts (HasSyntax.syntaxOf expr) ++ "[" ++ print opts (HasSyntax.syntaxOf index) ++ "]"
+          | .EsObjectPun ident => textDoc (printIdentString ident)
+          | .EsObjectField field value => textDoc ((esEscapeProp field).getD field ++ ": ") ++ print opts (HasSyntax.syntaxOf value)
+          | .EsObjectSpread value => textDoc "..." ++ print opts (HasSyntax.syntaxOf value)) ++ textDoc "}"
+    | EsSyntax.EsAccess expr prop => print opts (HasSyntax.syntaxOf expr) ++ textDoc "." ++ textDoc (esEscapeSpecial prop)
+    | EsSyntax.EsIndex expr index => print opts (HasSyntax.syntaxOf expr) ++ textDoc "[" ++ print opts (HasSyntax.syntaxOf index) ++ textDoc "]"
     | EsSyntax.EsIdent qual =>
         match qual.moduleName with
-        | some mn => esModuleName mn ++ "." ++ printIdentQualifiedString qual.value
-        | none => printIdentString qual.value
-    | EsSyntax.EsRuntime (EsRuntimeOp.EsBinding expr) => "$runtime.binding(" ++ print opts (HasSyntax.syntaxOf expr) ++ ")"
-    | EsSyntax.EsRuntime (EsRuntimeOp.EsRange start stop) => "$runtime.range(" ++ print opts (HasSyntax.syntaxOf start) ++ ", " ++ print opts (HasSyntax.syntaxOf stop) ++ ")"
-    | EsSyntax.EsRuntime EsRuntimeOp.EsFail => "$runtime.fail()"
-    | EsSyntax.EsRuntime (EsRuntimeOp.EsIntDiv lhs rhs) => "$runtime.intDiv(" ++ print opts (HasSyntax.syntaxOf lhs) ++ ", " ++ print opts (HasSyntax.syntaxOf rhs) ++ ")"
+        | some mn =>
+            match opts.selfModule with
+            | some selfMn =>
+                if mn == selfMn then
+                  textDoc (printIdentString qual.value)
+                else
+                  textDoc (esModuleName mn ++ ".") ++ textDoc (printIdentQualifiedString qual.value)
+            | none => textDoc (esModuleName mn ++ ".") ++ textDoc (printIdentQualifiedString qual.value)
+        | none => textDoc (printIdentString qual.value)
+    | EsSyntax.EsRuntime (EsRuntimeOp.EsBinding expr) => textDoc "$runtime.binding(" ++ print opts (HasSyntax.syntaxOf expr) ++ textDoc ")"
+    | EsSyntax.EsRuntime (EsRuntimeOp.EsRange start stop) => textDoc "$runtime.range(" ++ print opts (HasSyntax.syntaxOf start) ++ textDoc ", " ++ print opts (HasSyntax.syntaxOf stop) ++ textDoc ")"
+    | EsSyntax.EsRuntime EsRuntimeOp.EsFail => textDoc "$runtime.fail()"
+    | EsSyntax.EsRuntime (EsRuntimeOp.EsIntDiv lhs rhs) => textDoc "$runtime.intDiv(" ++ print opts (HasSyntax.syntaxOf lhs) ++ textDoc ", " ++ print opts (HasSyntax.syntaxOf rhs) ++ textDoc ")"
     | EsSyntax.EsCall fn args =>
-        print opts (HasSyntax.syntaxOf fn) ++ "(" ++
+        print opts (HasSyntax.syntaxOf fn) ++ textDoc "(" ++
           joinComma (args.toList.map fun e =>
             match e with
             | .EsArrayValue value => print opts (HasSyntax.syntaxOf value)
-            | .EsArraySpread value => "..." ++ print opts (HasSyntax.syntaxOf value)) ++ ")"
-    | EsSyntax.EsTernary cond yes no => print opts (HasSyntax.syntaxOf cond) ++ " ? " ++ print opts (HasSyntax.syntaxOf yes) ++ " : " ++ print opts (HasSyntax.syntaxOf no)
-    | EsSyntax.EsBinary op lhs rhs => print opts (HasSyntax.syntaxOf lhs) ++ " " ++ printBinaryOp op ++ " " ++ print opts (HasSyntax.syntaxOf rhs)
-    | EsSyntax.EsUnary op arg => printUnaryOp op ++ print opts (HasSyntax.syntaxOf arg)
-    | EsSyntax.EsAssign lhs rhs => print opts (HasSyntax.syntaxOf lhs) ++ " = " ++ print opts (HasSyntax.syntaxOf rhs)
+            | .EsArraySpread value => textDoc "..." ++ print opts (HasSyntax.syntaxOf value)) ++ textDoc ")"
+    | EsSyntax.EsTernary cond yes no => print opts (HasSyntax.syntaxOf cond) ++ textDoc " ? " ++ print opts (HasSyntax.syntaxOf yes) ++ textDoc " : " ++ print opts (HasSyntax.syntaxOf no)
+    | EsSyntax.EsBinary op lhs rhs => print opts (HasSyntax.syntaxOf lhs) ++ textDoc " " ++ textDoc (printBinaryOp op) ++ textDoc " " ++ print opts (HasSyntax.syntaxOf rhs)
+    | EsSyntax.EsUnary op arg => textDoc (printUnaryOp op) ++ print opts (HasSyntax.syntaxOf arg)
+    | EsSyntax.EsAssign lhs rhs => print opts (HasSyntax.syntaxOf lhs) ++ textDoc " = " ++ print opts (HasSyntax.syntaxOf rhs)
     | EsSyntax.EsArrowFunction args body =>
         let argsStr :=
           match args.toList.map printIdentString with
-          | [arg] => arg
-          | many => "(" ++ joinComma many ++ ")"
+          | [arg] => textDoc arg
+          | many => textDoc "(" ++ joinComma (many.map textDoc) ++ textDoc ")"
         match body with
         | #[bodyExpr] =>
             match HasSyntax.syntaxOf bodyExpr with
-            | .EsReturn (.some value) => argsStr ++ " => " ++ print opts (HasSyntax.syntaxOf value)
-            | _ => renderFormat <| textDoc argsStr ++ textDoc " => " ++ blockDoc opts body
-        | _ => renderFormat <| textDoc argsStr ++ textDoc " => " ++ blockDoc opts body
-    | EsSyntax.EsCommentTrailing expr comment => print opts (HasSyntax.syntaxOf expr) ++ " /* " ++ comment ++ " */"
-    | EsSyntax.EsConst bindings => "const " ++ joinComma (bindings.toList.map fun (lhs, rhs) => printBindingPattern lhs ++ " = " ++ print opts (HasSyntax.syntaxOf rhs))
-    | EsSyntax.EsLet bindings => "let " ++ joinComma (bindings.toList.map fun (lhs, rhs) => match rhs with | some value => printIdentString lhs ++ " = " ++ print opts (HasSyntax.syntaxOf value) | none => printIdentString lhs)
+            | .EsReturn (.some value) => argsStr ++ textDoc " => " ++ print opts (HasSyntax.syntaxOf value)
+            | _ => argsStr ++ textDoc " => " ++ blockDoc opts body
+        | _ => argsStr ++ textDoc " => " ++ blockDoc opts body
+    | EsSyntax.EsCommentTrailing expr comment => print opts (HasSyntax.syntaxOf expr) ++ textDoc (" /* " ++ comment ++ " */")
+    | EsSyntax.EsConst bindings => textDoc "const " ++ joinComma (bindings.toList.map fun (lhs, rhs) => textDoc (printBindingPattern lhs ++ " = ") ++ print opts (HasSyntax.syntaxOf rhs))
+    | EsSyntax.EsLet bindings => textDoc "let " ++ joinComma (bindings.toList.map fun (lhs, rhs) => match rhs with | some value => textDoc (printIdentString lhs ++ " = ") ++ print opts (HasSyntax.syntaxOf value) | none => textDoc (printIdentString lhs))
     | EsSyntax.EsIfElse cond yes no =>
-        renderFormat <|
-          textDoc ("if (" ++ print opts (HasSyntax.syntaxOf cond) ++ ") ")
+          textDoc ("if (" ) ++ print opts (HasSyntax.syntaxOf cond) ++ textDoc ") "
             ++ blockDoc opts yes
             ++
             if no.isEmpty then
@@ -308,33 +315,32 @@ mutual
             else
               textDoc " else " ++ blockDoc opts no
     | EsSyntax.EsWhile cond body =>
-        renderFormat <| textDoc ("while (" ++ print opts (HasSyntax.syntaxOf cond) ++ ") ") ++ blockDoc opts body
+        textDoc ("while (" ) ++ print opts (HasSyntax.syntaxOf cond) ++ textDoc ") " ++ blockDoc opts body
     | EsSyntax.EsForOf binder iter body =>
-        renderFormat <|
-          textDoc ("for (const " ++ printBindingPattern binder ++ " of " ++ print opts (HasSyntax.syntaxOf iter) ++ ") ")
+          textDoc ("for (const " ++ printBindingPattern binder ++ " of ") ++ print opts (HasSyntax.syntaxOf iter) ++ textDoc ") "
             ++ blockDoc opts body
     | EsSyntax.EsReturn expr =>
         match expr with
-        | some value => "return " ++ print opts (HasSyntax.syntaxOf value)
-        | none => "return"
-    | EsSyntax.EsContinue => "continue"
-    | EsSyntax.EsUndefined => "undefined"
+        | some value => textDoc "return " ++ print opts (HasSyntax.syntaxOf value)
+        | none => textDoc "return"
+    | EsSyntax.EsContinue => textDoc "continue"
+    | EsSyntax.EsUndefined => textDoc "undefined"
 
-  partial def printStatement (opts : PrintOptions) (expr : EsExpr) : String :=
+  partial def printStatement (opts : PrintOptions) (expr : EsExpr) : Std.Format :=
     match HasSyntax.syntaxOf expr with
     | EsSyntax.EsIfElse _ _ _ | EsSyntax.EsWhile _ _ | EsSyntax.EsForOf _ _ _ => print opts (HasSyntax.syntaxOf expr)
-    | _ => print opts (HasSyntax.syntaxOf expr) ++ ";"
+    | _ => print opts (HasSyntax.syntaxOf expr) ++ textDoc ";"
 end
 
-def printModuleStatement (opts : PrintOptions) : EsModuleStatement → String
-  | EsModuleStatement.EsImport idents path => "import {" ++ joinComma (idents.toList.map printIdentString) ++ "} from " ++ esEscapeString path ++ ";"
-  | EsModuleStatement.EsImportAllAs ident path => "import * as " ++ printIdentString ident ++ " from " ++ esEscapeString path ++ ";"
+def printModuleStatement (opts : PrintOptions) : EsModuleStatement → Std.Format
+  | EsModuleStatement.EsImport idents path => textDoc "import {" ++ joinComma (idents.toList.map (textDoc ∘ printIdentString)) ++ textDoc "} from " ++ textDoc (esEscapeString path ++ ";")
+  | EsModuleStatement.EsImportAllAs ident path => textDoc "import * as " ++ textDoc (printIdentString ident) ++ textDoc " from " ++ textDoc (esEscapeString path ++ ";")
   | EsModuleStatement.EsExport idents path =>
-      "export {" ++ joinComma (idents.toList.map printIdentString) ++ "}" ++
+      textDoc "export {" ++ joinComma (idents.toList.map (textDoc ∘ printIdentString)) ++ textDoc "}" ++
         match path with
-        | some p => " from " ++ esEscapeString p ++ ";"
-        | none => ";"
-  | EsModuleStatement.EsExportAllFrom path => "export * from " ++ esEscapeString path ++ ";"
+        | some p => textDoc (" from " ++ esEscapeString p ++ ";")
+        | none => textDoc ";"
+  | EsModuleStatement.EsExportAllFrom path => textDoc ("export * from " ++ esEscapeString path ++ ";")
   | EsModuleStatement.EsStatement stmt => printStatement opts stmt
 
 def esArrowFunction (args : Array EsIdent) (body : Array EsExpr) : EsExpr :=

@@ -6,9 +6,8 @@ namespace PureScript.Backend.Optimizer.Codegen.EcmaScript.Common
 
 open PureScript.Backend.Optimizer.CoreFn
 
-private def esReservedNames : Std.HashSet String :=
-  Std.HashSet.ofList
-    [ "AggregateError", "Array", "ArrayBuffer", "AsyncFunction", "AsyncGenerator", "AsyncGeneratorFunction"
+private def esReservedNames : Array String :=
+  #[ "AggregateError", "Array", "ArrayBuffer", "AsyncFunction", "AsyncGenerator", "AsyncGeneratorFunction"
     , "Atomics", "BigInt", "BigInt64Array", "BigUint64Array", "Boolean", "DataView", "Date", "Error"
     , "EvalError", "Float32Array", "Float64Array", "Function", "Generator", "GeneratorFunction", "Infinity"
     , "Int16Array", "Int32Array", "Int8Array", "Intl", "JSON", "Map", "Math", "NaN", "Number", "Object"
@@ -22,7 +21,7 @@ private def esReservedNames : Std.HashSet String :=
     , "public", "return", "set", "short", "static", "super", "switch", "synchronized", "this", "throw"
     , "throws", "transient", "true", "try", "typeof", "undefined", "var", "void", "volatile", "while"
     , "with", "yield"
-    ]
+    ].qsort (fun a b => a < b)
 
 def esEscapeSpecial (s : String) : String :=
   if !s.any (fun c => not (c.isAlpha || c.isDigit || c == '_' || c == '$')) then
@@ -30,8 +29,8 @@ def esEscapeSpecial (s : String) : String :=
   else
     s.foldl (fun acc c =>
       match c with
-      | '\'' => acc ++ "$p"
-      | '.' => acc ++ "$d"
+      | '\'' => acc.push '$' |>.push 'p'
+      | '.' => acc.push '$' |>.push 'd'
       | _ =>
         if c.isAlpha || c.isDigit || c == '_' || c == '$' then
           acc.push c
@@ -39,7 +38,7 @@ def esEscapeSpecial (s : String) : String :=
           acc.push '_') ""
 
 def esEscapeIdent (s : String) : String :=
-  if esReservedNames.contains s then
+  if esReservedNames.binSearchContains s (fun a b => a < b) then
     "$$" ++ s
   else
     esEscapeSpecial s
