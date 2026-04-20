@@ -140,7 +140,7 @@ private partial def collectExprDeps (bound : Std.TreeSet Level) : BackendExpr â†
       | .Abs arguments body
       | .UncurriedAbs arguments body
       | .UncurriedEffectAbs arguments body =>
-          let bound' := arguments.foldl (fun acc (_, level) => acc.insert level) bound
+          let bound' := arguments.foldl (fun acc ref => acc.insert ref.level) bound
           collectExprDeps bound' body
       | .Accessor expression _ => collectExprDeps bound expression
       | .Update expression updates =>
@@ -365,7 +365,7 @@ mutual
         mkExpr (.Update (toBackendExpr env expr) (updates.map fun prop => { key := prop.key, value := toBackendExpr env prop.value }))
     | .ExprAbs _ arg body =>
         let (level, env') := withLocal env arg
-        mkExpr (.Abs #[(some arg, level)] (toBackendExpr env' body))
+        mkExpr (.Abs #[{ ident := some arg, level }] (toBackendExpr env' body))
     | expr@(.ExprApp _ _ _) =>
         let (head, args) := collectApps expr
         match head with

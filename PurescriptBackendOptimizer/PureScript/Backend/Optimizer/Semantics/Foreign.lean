@@ -14,6 +14,9 @@ abbrev ForeignSemantics := Qualified Ident × ForeignEval
 def qualified (modName ident : String) : Qualified Ident :=
   { moduleName := some { name := modName }, value := { name := ident } }
 
+private def mkLocalRef (ident : Option Ident) (level : Level) : LocalRef :=
+  { ident, level }
+
 private def isQualified (modName ident : String) (qual : Qualified Ident) : Bool :=
   match qual.moduleName with
   | some mn => mn.name == modName && qual.value.name == ident
@@ -33,7 +36,7 @@ private def mkBinaryOpLambda (env : SemEnv) (op : BackendOperator2) (capturedArg
       let base := env.locals.size
       let aExpr : BackendExpr := .ExprSyntax default (.Local none { value := base })
       let bExpr : BackendExpr := .ExprSyntax default (.Local none { value := base + 1 })
-      let body : BackendExpr := .ExprSyntax default (.Abs #[(none, { value := base + 1 })] (.ExprSyntax default (.PrimOp (.Op2 op aExpr bExpr))))
+      let body : BackendExpr := .ExprSyntax default (.Abs #[mkLocalRef none { value := base + 1 }] (.ExprSyntax default (.PrimOp (.Op2 op aExpr bExpr))))
       .SemLam none env body
   | 1 =>
       let captured : SemEnv := { env with locals := env.locals.push (.One capturedArgs[0]!) }
@@ -225,8 +228,8 @@ private def mkComposeWithF (env : SemEnv) (f : BackendSemantics) : BackendSemant
   let gExpr : BackendExpr := .ExprSyntax default (.Local (some gIdent) { value := base + 1 })
   let xExpr : BackendExpr := .ExprSyntax default (.Local (some xIdent) { value := base + 2 })
   let gx : BackendExpr := .ExprSyntax default (.App gExpr #[xExpr])
-  let inner : BackendExpr := .ExprSyntax default (.Abs #[(some xIdent, { value := base + 2 })] (.ExprSyntax default (.App fExpr #[gx])))
-  let body : BackendExpr := .ExprSyntax default (.Abs #[(some gIdent, { value := base + 1 })] inner)
+  let inner : BackendExpr := .ExprSyntax default (.Abs #[mkLocalRef (some xIdent) { value := base + 2 }] (.ExprSyntax default (.App fExpr #[gx])))
+  let body : BackendExpr := .ExprSyntax default (.Abs #[mkLocalRef (some gIdent) { value := base + 1 }] inner)
   .SemLam (some fIdent) captured body
 
 private def mkComposeBase (env : SemEnv) : BackendSemantics :=
@@ -239,8 +242,8 @@ private def mkComposeBase (env : SemEnv) : BackendSemantics :=
   let xExpr : BackendExpr := .ExprSyntax default (.Local (some xIdent) { value := base + 2 })
   let gx : BackendExpr := .ExprSyntax default (.App gExpr #[xExpr])
   let innerMost : BackendExpr := .ExprSyntax default (.App fExpr #[gx])
-  let inner : BackendExpr := .ExprSyntax default (.Abs #[(some xIdent, { value := base + 2 })] innerMost)
-  let body : BackendExpr := .ExprSyntax default (.Abs #[(some gIdent, { value := base + 1 })] inner)
+  let inner : BackendExpr := .ExprSyntax default (.Abs #[mkLocalRef (some xIdent) { value := base + 2 }] innerMost)
+  let body : BackendExpr := .ExprSyntax default (.Abs #[mkLocalRef (some gIdent) { value := base + 1 }] inner)
   .SemLam (some fIdent) env body
 
 private def mkFlipWithFnAndArg (env : SemEnv) (f b : BackendSemantics) : BackendSemantics :=
@@ -266,8 +269,8 @@ private def mkFlipWithFn (env : SemEnv) (f : BackendSemantics) : BackendSemantic
   let fExpr : BackendExpr := .ExprSyntax default (.Local none { value := base })
   let bExpr : BackendExpr := .ExprSyntax default (.Local none { value := base + 1 })
   let aExpr : BackendExpr := .ExprSyntax default (.Local none { value := base + 2 })
-  let inner : BackendExpr := .ExprSyntax default (.Abs #[(none, { value := base + 2 })] (.ExprSyntax default (.App fExpr #[aExpr, bExpr])))
-  let body : BackendExpr := .ExprSyntax default (.Abs #[(none, { value := base + 1 })] inner)
+  let inner : BackendExpr := .ExprSyntax default (.Abs #[mkLocalRef none { value := base + 2 }] (.ExprSyntax default (.App fExpr #[aExpr, bExpr])))
+  let body : BackendExpr := .ExprSyntax default (.Abs #[mkLocalRef none { value := base + 1 }] inner)
   .SemLam none captured body
 
 private def mkFlipBase (env : SemEnv) : BackendSemantics :=
@@ -276,8 +279,8 @@ private def mkFlipBase (env : SemEnv) : BackendSemantics :=
   let bExpr : BackendExpr := .ExprSyntax default (.Local none { value := base + 1 })
   let aExpr : BackendExpr := .ExprSyntax default (.Local none { value := base + 2 })
   let innerMost : BackendExpr := .ExprSyntax default (.App fExpr #[aExpr, bExpr])
-  let inner : BackendExpr := .ExprSyntax default (.Abs #[(none, { value := base + 2 })] innerMost)
-  let body : BackendExpr := .ExprSyntax default (.Abs #[(none, { value := base + 1 })] inner)
+  let inner : BackendExpr := .ExprSyntax default (.Abs #[mkLocalRef none { value := base + 2 }] innerMost)
+  let body : BackendExpr := .ExprSyntax default (.Abs #[mkLocalRef none { value := base + 1 }] inner)
   .SemLam none env body
 
 private def controlSemigroupoidCompose : ForeignSemantics :=

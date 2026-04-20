@@ -15,6 +15,7 @@ open PureScript.Backend.Optimizer.Syntax
 open PureScript.Backend.Optimizer.Codegen.EcmaScript.Common
 open PureScript.Backend.Optimizer.Codegen.EcmaScript.Convert
 open PureScript.Backend.Optimizer.Codegen.EcmaScript.Inline
+open PureScript.Backend.Optimizer.Codegen.EcmaScript.Syntax
 
 private partial def exprUsesRuntime : EsExpr → Bool
   | .mk _ (.EsRuntime _) => true
@@ -106,7 +107,7 @@ def codegenModule (options : Convert.CodegenOptions)
   let bindingLines :=
     allExprs.map (fun es => stripSelfModuleQualifier mod.name <| printStatement defaultPrintOptions es) |>.toList
 
-  let exportIdents : Array EsIdent := (mod.exports.toArray.map ToEsIdent.toEsIdent).toList.sort (fun a b => printIdentString a < printIdentString b) |>.toArray
+  let exportIdents : Array EsIdent := sortEsIdents (mod.exports.toArray.map ToEsIdent.toEsIdent)
   
   let exportLines :=
     if exportIdents.isEmpty then

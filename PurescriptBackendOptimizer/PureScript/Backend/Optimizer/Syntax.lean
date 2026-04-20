@@ -8,6 +8,11 @@ structure Level where
   value : Int
 deriving BEq, Ord, Hashable, Repr
 
+structure LocalRef where
+  ident : Option Ident
+  level : Level
+deriving BEq, Ord, Hashable, Repr
+
 structure Pair (a : Type) where
   fst : a
   snd : a
@@ -94,11 +99,11 @@ inductive BackendSyntax (a : Type)
   | Local (ident : Option Ident) (level : Level)
   | Lit (literal : Literal a)
   | App (abstraction : a) (arguments : Array a)
-  | Abs (arguments : Array (Option Ident × Level)) (body : a)
+  | Abs (arguments : Array LocalRef) (body : a)
   | UncurriedApp (abstraction : a) (arguments : Array a)
-  | UncurriedAbs (arguments : Array (Option Ident × Level)) (body : a)
+  | UncurriedAbs (arguments : Array LocalRef) (body : a)
   | UncurriedEffectApp (abstraction : a) (arguments : Array a)
-  | UncurriedEffectAbs (arguments : Array (Option Ident × Level)) (body : a)
+  | UncurriedEffectAbs (arguments : Array LocalRef) (body : a)
   | Accessor (expression : a) (accessor : BackendAccessor)
   | Update (expression : a) (updates : Array (BackendProp a))
   | CtorSaturated (name : Qualified Ident) (constructorType : ConstructorType) (properName : ProperName) (ident : Ident) (fields : Array (String × a))

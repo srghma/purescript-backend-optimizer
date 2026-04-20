@@ -10,11 +10,10 @@ open PureScript.Backend.Optimizer.CoreFn
 open PureScript.Backend.Optimizer.Semantics
 open PureScript.Backend.Optimizer.Syntax
 
-abbrev LocalRef := Option Ident × Level
 
 inductive TcoRef
   | TcoTopLevel (qual : Qualified Ident)
-  | TcoLocal (ident : Option Ident) (level : Level)
+  | TcoLocal (ref : LocalRef)
 deriving BEq, Ord, Repr
 
 abbrev TcoScopeItem := Ident × Array TcoRef
@@ -191,10 +190,10 @@ def tcoEnvGroup (toTcoRef : Ident → TcoRef) (bindings : Array (Ident × Neutra
     | .ExprRewrite _ _ => acc
 
 def localTcoRefBindings (level : Level) (bindings : Array (Ident × TcoExpr)) : Option (Array TcoRefBinding) :=
-  tcoRefBindings (fun ident => .TcoLocal (some ident) level) bindings
+  tcoRefBindings (fun ident => .TcoLocal { ident := some ident, level }) bindings
 
 def localTcoEnvGroup (level : Level) (bindings : Array (Ident × NeutralExpr)) : TcoEnv :=
-  tcoEnvGroup (fun ident => .TcoLocal (some ident) level) bindings
+  tcoEnvGroup (fun ident => .TcoLocal { ident := some ident, level }) bindings
 
 def topLevelTcoRefBindings (mod : ModuleName) (bindings : Array (Ident × TcoExpr)) : Option (Array TcoRefBinding) :=
   tcoRefBindings (fun ident => .TcoTopLevel { moduleName := some mod, value := ident }) bindings
@@ -243,13 +242,13 @@ partial def analyze (env : TcoEnv) : NeutralExpr → TcoExpr
       | .Var ident =>
           .TcoExpr (tcoCall (.TcoTopLevel ident) 0 ∅) (.Var ident)
       | .Local ident level =>
-          .TcoExpr (tcoCall (.TcoLocal ident level) 0 ∅) (.Local ident level)
+          .TcoExpr (tcoCall (.TcoLocal { ident, level }) 0 ∅) (.Local ident level)
       | .App hd tl =>
           match hd with
           | .ExprSyntax _ (.Local ident level) =>
               let hd' := analyze env hd
               let tl' := tl.map (overTcoAnalysis tcoNoTailCalls <| analyze env ·)
-              let analysis := tcoCall (.TcoLocal ident level) (Int.ofNat tl'.size) (foldTcoArray tl')
+              let analysis := tcoCall (.TcoLocal { ident, level }) (Int.ofNat tl'.size) (foldTcoArray tl')
               .TcoExpr analysis (.App hd' tl')
           | .ExprSyntax _ (.Var ident) =>
               let hd' := analyze env hd
@@ -264,7 +263,7 @@ partial def analyze (env : TcoEnv) : NeutralExpr → TcoExpr
           | .ExprSyntax _ (.Local ident level) =>
               let hd' := analyze env hd
               let tl' := tl.map (overTcoAnalysis tcoNoTailCalls <| analyze env ·)
-              let analysis := tcoCall (.TcoLocal ident level) (Int.ofNat tl'.size) (foldTcoArray tl')
+              let analysis := tcoCall (.TcoLocal { ident, level }) (Int.ofNat tl'.size) (foldTcoArray tl')
               .TcoExpr analysis (.UncurriedApp hd' tl')
           | .ExprSyntax _ (.Var ident) =>
               let hd' := analyze env hd
@@ -278,7 +277,7 @@ partial def analyze (env : TcoEnv) : NeutralExpr → TcoExpr
           match ref with
           | .ExprSyntax _ (.Local ident level) =>
               let ref' := analyze env ref
-              let analysis := tcoRefEffect (.TcoLocal ident level) ∅
+              let analysis := tcoRefEffect (.TcoLocal { ident, level }) ∅
               .TcoExpr analysis (.PrimEffect (.EffectRefRead ref'))
           | _ =>
               let expr' := expr.map (analyze env)
@@ -288,7 +287,7 @@ partial def analyze (env : TcoEnv) : NeutralExpr → TcoExpr
           | .ExprSyntax _ (.Local ident level) =>
               let ref' := analyze env ref
               let val' := analyze env val
-              let analysis := tcoRefEffect (.TcoLocal ident level) (tcoAnalysisOf val')
+              let analysis := tcoRefEffect (.TcoLocal { ident, level }) (tcoAnalysisOf val')
               .TcoExpr analysis (.PrimEffect (.EffectRefWrite ref' val'))
           | _ =>
               let expr' := expr.map (analyze env)
@@ -302,7 +301,7 @@ partial def analyze (env : TcoEnv) : NeutralExpr → TcoExpr
           let binding' := analyze env binding
           let body' := analyze env body
           let expr' := BackendSyntax.Let ident level binding' body'
-          let refBinding := tcoRefBinding (.TcoLocal ident level) binding'
+          let refBinding := tcoRefBinding (.TcoLocal { ident, level }) binding'
           let joins :=
             match refBinding with
             | some rb => tcoRoleJoins env (tcoAnalysisOf body') #[rb]

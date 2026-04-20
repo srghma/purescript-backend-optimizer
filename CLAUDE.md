@@ -96,3 +96,5 @@ The targeted snapshots I checked still fail: Snapshot.BranchSpecialization01, Sn
 problem is no longer “missing modules”; it is now “wrong main codegen algorithm.”
 
 let continue making all tests pass.
+
+are we progressing? which tests have passed, which are todo? lets keep progress in some file.

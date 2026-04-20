@@ -49,7 +49,7 @@ private def writeModuleOutput (outputDir : System.FilePath) (backendMod : Backen
   let moduleDir := outputDir / backendMod.name.name
   IO.FS.createDirAll moduleDir
   let filePath := moduleDir / "index.js"
-  let contents := codegenModule { intTags := false } backendMod.implementations backendMod
+  let contents := codegenModule { intTags := false } backendMod
   IO.FS.writeFile filePath contents
 
 private def copyRuntime (outputDir : System.FilePath) : IO Unit := do
