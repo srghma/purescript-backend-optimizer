@@ -69,11 +69,20 @@ inductive BackendOperator (a : Type)
   | Op2 (op : BackendOperator2) (left : a) (right : a)
 deriving BEq, Repr
 
+def BackendOperator.map {a b : Type} (f : a → b) : BackendOperator a → BackendOperator b
+  | .Op1 op val => .Op1 op (f val)
+  | .Op2 op left right => .Op2 op (f left) (f right)
+
 inductive BackendEffect (a : Type)
   | EffectRefNew (val : a)
   | EffectRefRead (ref : a)
   | EffectRefWrite (ref : a) (val : a)
 deriving BEq, Repr
+
+def BackendEffect.map {a b : Type} (f : a → b) : BackendEffect a → BackendEffect b
+  | .EffectRefNew val => .EffectRefNew (f val)
+  | .EffectRefRead ref => .EffectRefRead (f ref)
+  | .EffectRefWrite ref val => .EffectRefWrite (f ref) (f val)
 
 structure BackendProp (a : Type) where
   key : String
@@ -106,7 +115,48 @@ inductive BackendSyntax (a : Type)
   | Fail (message : String)
 deriving BEq, Repr
 
+def BackendSyntax.map {a b : Type} (f : a → b) : BackendSyntax a → BackendSyntax b
+  | .Var name => .Var name
+  | .Local ident level => .Local ident level
+  | .Lit literal => .Lit (literal.map f)
+  | .App abstraction arguments => .App (f abstraction) (arguments.map f)
+  | .Abs arguments body => .Abs arguments (f body)
+  | .UncurriedApp abstraction arguments => .UncurriedApp (f abstraction) (arguments.map f)
+  | .UncurriedAbs arguments body => .UncurriedAbs arguments (f body)
+  | .UncurriedEffectApp abstraction arguments => .UncurriedEffectApp (f abstraction) (arguments.map f)
+  | .UncurriedEffectAbs arguments body => .UncurriedEffectAbs arguments (f body)
+  | .Accessor expression accessor => .Accessor (f expression) accessor
+  | .Update expression updates =>
+      .Update (f expression) (updates.map fun prop => { prop with value := f prop.value })
+  | .CtorSaturated name constructorType properName ident fields =>
+      .CtorSaturated name constructorType properName ident (fields.map fun (field, value) => (field, f value))
+  | .CtorDef constructorType properName ident fieldNames =>
+      .CtorDef constructorType properName ident fieldNames
+  | .LetRec level bindings body =>
+      .LetRec level (bindings.map fun (ident, value) => (ident, f value)) (f body)
+  | .Let ident level value body =>
+      .Let ident level (f value) (f body)
+  | .EffectBind ident level value body =>
+      .EffectBind ident level (f value) (f body)
+  | .EffectPure value => .EffectPure (f value)
+  | .EffectDefer value => .EffectDefer (f value)
+  | .Branch branches default =>
+      .Branch (branches.map fun pair => { fst := f pair.fst, snd := f pair.snd }) (f default)
+  | .PrimOp op => .PrimOp (op.map f)
+  | .PrimEffect effect => .PrimEffect (effect.map f)
+  | .PrimUndefined => .PrimUndefined
+  | .Fail message => .Fail message
+
+def opChildren {a : Type} : BackendOperator a → Array a
+  | .Op1 _ val => #[val]
+  | .Op2 _ left right => #[left, right]
+
+def effectChildren {a : Type} : BackendEffect a → Array a
+  | .EffectRefNew val => #[val]
+  | .EffectRefRead ref => #[ref]
+  | .EffectRefWrite ref val => #[ref, val]
+
 class HasSyntax (a : Type) where
-  syntaxOf : a -> Option (BackendSyntax a)
+  syntaxOf : a → Option (BackendSyntax a)
 
 end PureScript.Backend.Optimizer.Syntax

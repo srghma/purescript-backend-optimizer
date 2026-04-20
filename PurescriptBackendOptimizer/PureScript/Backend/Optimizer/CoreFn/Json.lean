@@ -7,19 +7,44 @@ namespace PureScript.Backend.Optimizer.CoreFn.Json
 open PureScript.Backend.Optimizer.CoreFn
 open Lean
 
-def decodeString (j : Json) : Except String String := j.getStr?
+def withContext (ctx : String) (x : Except String α) : Except String α :=
+  x.mapError (fun err => s!"{ctx}: {err}")
+
+private def decodeStringCodePointArray (j : Json) : Except String String := do
+  let arr <- j.getArr?
+  let chars ← arr.mapM fun value => do
+    let n <- value.getNat?
+    if h : n <= 0x10FFFF then
+      pure (Char.ofNat n)
+    else
+      .error s!"Invalid codepoint: {n}"
+  pure (String.ofList chars.toList)
+
+def decodeString (j : Json) : Except String String :=
+  match j.getStr? with
+  | .ok s => .ok s
+  | .error _ => decodeStringCodePointArray j
 def decodeInt (j : Json) : Except String Int := j.getInt?
 def decodeBool (j : Json) : Except String Bool := j.getBool?
 
 def decodeArray (decoder : Json -> Except String a) (j : Json) : Except String (Array a) := do
-  let arr <- j.getArr?; arr.mapM decoder
+  let arr <- j.getArr?
+  let mut out := #[]
+  for h : i in [:arr.size] do
+    let value := arr[i]
+    out := out.push (<- withContext s!"[{i}]" (decoder value))
+  pure out
 
-def getField (j : Json) (field : String) : Except String Json := j.getObjVal? field
+def getField (j : Json) (field : String) : Except String Json :=
+  withContext s!".{field}" (j.getObjVal? field)
 
 def getFieldOptional (j : Json) (field : String) : Except String (Option Json) :=
   match j with
-  | .obj o => .ok (o.get? field)
-  | _ => .error "Expected object"
+  | .obj o =>
+      match o.get? field with
+      | some .null => .ok none
+      | other => .ok other
+  | _ => .error s!"while reading optional field .{field}: Expected object"
 
 def decodeSourcePos (j : Json) : Except String SourcePos := do
   let arr <- j.getArr?
@@ -62,28 +87,29 @@ def decodeMeta (j : Json) : Except String Meta := do
   | s => .error s!"Unknown metaType: {s}"
 
 def decodeAnn (j : Json) : Except String Ann := do
-  let span <- match j.getObjVal? "sourceSpan" with
-    | .ok ss => decodeSourceSpan ss ""
+  let span <- match getFieldOptional j "sourceSpan" with
+    | .ok (some ss) => withContext ".sourceSpan" (decodeSourceSpan ss "")
+    | .ok none => .ok { path := "", start := { line := 0, column := 0 }, «end» := { line := 0, column := 0 } }
     | .error _ => .ok { path := "", start := { line := 0, column := 0 }, «end» := { line := 0, column := 0 } }
-  let «meta» <- match j.getObjVal? "meta" with
-    | .ok m => some <$> decodeMeta m
-    | .error _ => .ok none
+  let «meta» <- getFieldOptional j "meta" >>= fun
+    | some m => some <$> withContext ".meta" (decodeMeta m)
+    | none => .ok none
   return { span, «meta» }
 
 def decodeImport (decAnn : Json -> Except String a) (j : Json) : Except String (Import a) := do
   return { ann := <- (getField j "annotation" >>= decAnn), moduleName := <- (getField j "moduleName" >>= decodeModuleName) }
 
 def decodeReExport (j : Json) : Except String (Array ReExport) := do
-  let obj <- j.getObj?
+  let obj <- withContext "<reExports>" j.getObj?
   obj.foldlM (fun results mn identsJson => do
-    let idents <- decodeArray decodeIdent identsJson
+    let idents <- withContext s!".{mn}" (decodeArray decodeIdent identsJson)
     return results ++ idents.map (fun ident => { moduleName := ModuleName.mk mn, ident })) #[]
 
 def decodeComment (j : Json) : Except String Comment := do
-  match j.getObjVal? "LineComment" with
+  match withContext ".LineComment" (j.getObjVal? "LineComment") with
   | .ok v => return .LineComment (<- decodeString v)
   | _ => pure ()
-  match j.getObjVal? "BlockComment" with
+  match withContext ".BlockComment" (j.getObjVal? "BlockComment") with
   | .ok v => return .BlockComment (<- decodeString v)
   | _ => pure ()
   .error "Unknown comment type"
@@ -93,6 +119,9 @@ def decodeProp (decoder : Json -> Except String a) (j : Json) : Except String (C
   if h : arr.size = 2 then
     return { key := <- decodeString (arr[0]'(by simp [h])), value := <- decoder (arr[1]'(by simp [h])) }
   else .error "Expected array of size 2 for Prop"
+
+def decodeRecord (decoder : Json -> Except String a) (j : Json) : Except String (Array (CoreProp a)) :=
+  withContext "<record>" (decodeArray (decodeProp decoder) j)
 
 def decodeLiteral (decoder : Json -> Except String a) (j : Json) : Except String (Literal a) := do
   match <- (getField j "literalType" >>= decodeString) with
@@ -108,7 +137,7 @@ def decodeLiteral (decoder : Json -> Except String a) (j : Json) : Except String
     | _ => .error "Expected single char"
   | "BooleanLiteral" => .LitBoolean <$> (getField j "value" >>= decodeBool)
   | "ArrayLiteral" => .LitArray <$> (getField j "value" >>= decodeArray decoder)
-  | "ObjectLiteral" => .LitRecord <$> (getField j "value" >>= decodeArray (decodeProp decoder))
+  | "ObjectLiteral" => .LitRecord <$> (getField j "value" >>= decodeRecord decoder)
   | s => .error s!"Unknown literalType: {s}"
 
 mutual
@@ -141,7 +170,7 @@ mutual
         (<- (getField j "fieldName" >>= decodeString))
     | "ObjectUpdate" => do
       return .ExprUpdate ann (<- (getField j "expression" >>= decodeExpr decAnn))
-        (<- (getField j "updates" >>= decodeArray (decodeProp (decodeExpr decAnn))))
+        (<- (getField j "updates" >>= decodeRecord (decodeExpr decAnn)))
     | "Abs" => do
       return .ExprAbs ann (<- (getField j "argument" >>= decodeIdent))
         (<- (getField j "body" >>= decodeExpr decAnn))

@@ -11,12 +11,14 @@ open PureScript.Backend.Optimizer.Syntax
 inductive Complexity | Trivial | Deref | KnownSize | NonTrivial
   deriving BEq, Ord, Repr
 instance : Inhabited Complexity := ⟨.Trivial⟩
+instance : LE Complexity := ⟨fun a b => compare a b != .gt⟩
 instance : Mul Complexity where mul a b := if (compare a b).isGE then a else b
 instance : One Complexity where one := .Trivial
 
 inductive Capture | CaptureNone | CaptureBranch | CaptureClosure
   deriving BEq, Ord, Repr
 instance : Inhabited Capture := ⟨.CaptureNone⟩
+instance : LE Capture := ⟨fun a b => compare a b != .gt⟩
 instance : Mul Capture where mul a b := if (compare a b).isGE then a else b
 instance : One Capture where one := .CaptureNone
 
