@@ -3,6 +3,7 @@
 /.pulp-cache/
 /output/
 /output-es/
+/output-es-lean-test/
 /examples-deps/
 /bundle/
 /generated-docs/
@@ -14,3 +15,5 @@
 /.vscode
 /*.purs*
 /**/.DS_Store
+/.lake
+/.codex

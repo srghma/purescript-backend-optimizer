@@ -1,0 +1,15 @@
+name = "purescript-backend-optimizer"
+version = "0.1.0"
+defaultTargets = ["purescript-backend-optimizer"]
+
+[[lean_lib]]
+name = "PurescriptBackendOptimizer"
+
+[[lean_exe]]
+name = "purescript-backend-optimizer"
+root = "Main"
+
+[[require]]
+name = "aesop"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/aesop"
