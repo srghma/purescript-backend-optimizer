@@ -27,11 +27,13 @@ import PureScript.CST.Parser.Monad (Parser, PositionedError, eof, runParser, tak
 import PureScript.CST.Types (IntValue(..), SourceToken, Token(..))
 import PureScript.CST.Types as CST
 
+-- | Result of parsing a directive file.
 type DirectiveFileResult =
   { errors :: Array (Tuple String PositionedError)
   , directives :: InlineDirectiveMap
   }
 
+-- | Parse a complete directive file.
 parseDirectiveFile :: String -> DirectiveFileResult
 parseDirectiveFile = foldlWithIndex go { errors: [], directives: Map.empty } <<< String.split (Pattern "\n")
   where
@@ -43,12 +45,14 @@ parseDirectiveFile = foldlWithIndex go { errors: [], directives: Map.empty } <<<
     Right (Just (Tuple key (Tuple acc val))) ->
       { errors, directives: insertDirective key acc val directives }
 
+-- | Result of parsing directives from a module header.
 type DirectiveHeaderResult =
   { errors :: Array (Tuple String PositionedError)
   , locals :: InlineDirectiveMap
   , exports :: InlineDirectiveMap
   }
 
+-- | Parse inline directives from module comments (headers).
 parseDirectiveHeader :: ModuleName -> Array Comment -> DirectiveHeaderResult
 parseDirectiveHeader moduleName = foldl go { errors: [], locals: Map.empty, exports: Map.empty }
   where
@@ -69,6 +73,7 @@ parseDirectiveHeader moduleName = foldl go { errors: [], locals: Map.empty, expo
   parser =
     Left <$> parseDirectiveExport moduleName <|> Right <$> parseDirective
 
+-- | Parse a single line containing a directive.
 parseDirectiveLine :: String -> Either PositionedError (Maybe (Tuple EvalRef (Tuple InlineAccessor InlineDirective)))
 parseDirectiveLine line = fst <$> runParser (lex line) parseDirectiveMaybe
 

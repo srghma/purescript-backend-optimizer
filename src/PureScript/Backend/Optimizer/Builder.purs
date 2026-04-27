@@ -21,12 +21,14 @@ import PureScript.Backend.Optimizer.Semantics (BackendExpr, Ctx, ExternImpl, Inl
 import PureScript.Backend.Optimizer.Semantics.Foreign (ForeignEval)
 import PureScript.Backend.Optimizer.Syntax (BackendSyntax)
 
+-- | Environment used during the build process.
 type BuildEnv =
   { implementations :: Map (Qualified Ident) (Tuple BackendAnalysis ExternImpl)
   , moduleCount :: Int
   , moduleIndex :: Int
   }
 
+-- | Options for building backend modules.
 type BuildOptions m =
   { analyzeCustom :: Ctx -> BackendSyntax BackendExpr -> Maybe BackendAnalysis
   , directives :: InlineDirectiveMap
@@ -38,6 +40,7 @@ type BuildOptions m =
 
 -- | Builds modules given a _sorted_ list of modules.
 -- | See `PureScript.Backend.Optimizer.CoreFn.Sort.sortModules`.
+-- | Builds modules given a _sorted_ list of modules.
 buildModules :: forall m. Monad m => BuildOptions m -> List (Module Ann) -> m Unit
 buildModules options coreFnModules =
   void $ foldM go { directives: options.directives, implementations: Map.empty, moduleIndex: 0 } coreFnModules

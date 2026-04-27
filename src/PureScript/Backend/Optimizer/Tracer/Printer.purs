@@ -1,3 +1,4 @@
+-- | Provides functions for pretty-printing optimization steps and backend expressions.
 module PureScript.Backend.Optimizer.Tracer.Printer
   ( printModuleSteps
   , printSteps
@@ -30,6 +31,7 @@ heading repeat hd =
         D.text (power repeat (pageWidth - column))
     ]
 
+-- | Pretty-print all optimization steps for a module.
 printModuleSteps :: ModuleName -> OptimizationSteps -> Doc Void
 printModuleSteps (ModuleName mod) steps =
   fold
@@ -42,6 +44,7 @@ printModuleSteps (ModuleName mod) steps =
     , foldWithSeparator (D.break <> D.break) (uncurry printSteps <$> steps)
     ]
 
+-- | Pretty-print optimization steps for a specific identifier.
 printSteps :: Qualified Ident -> NonEmptyArray BackendExpr -> Doc Void
 printSteps qual steps = do
   let

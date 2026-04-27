@@ -1,5 +1,6 @@
 module PureScript.Backend.Optimizer.Directives.Defaults where
 
+-- | A string containing default inline directives in the format expected by the directive parser.
 defaultDirectives :: String
 defaultDirectives =
   """

@@ -9,6 +9,7 @@ import Data.Traversable (class Foldable, class Traversable, foldMap, foldlDefaul
 import Data.Tuple (Tuple)
 import PureScript.Backend.Optimizer.CoreFn (ConstructorType, Ident, Literal(..), Prop, ProperName, Qualified)
 
+-- | The core syntax tree for the backend.
 data BackendSyntax a
   = Var (Qualified Ident)
   | Local (Maybe Ident) Level
@@ -36,12 +37,14 @@ data BackendSyntax a
 
 derive instance Eq a => Eq (BackendSyntax a)
 
+-- | Represents the nesting level of a local variable or binder.
 newtype Level = Level Int
 
 derive newtype instance Eq Level
 derive newtype instance Ord Level
 derive instance Newtype Level _
 
+-- | A simple pair type used in branching.
 data Pair a = Pair a a
 
 derive instance Eq a => Eq (Pair a)
@@ -52,6 +55,7 @@ fstPair (Pair a _) = a
 sndPair :: forall a. Pair a -> a
 sndPair (Pair _ a) = a
 
+-- | Represents different ways to access data (properties, indexes, fields).
 data BackendAccessor
   = GetProp String
   | GetIndex Int
@@ -60,12 +64,14 @@ data BackendAccessor
 derive instance Eq BackendAccessor
 derive instance Ord BackendAccessor
 
+-- | Represents unary or binary operators in the backend.
 data BackendOperator a
   = Op1 BackendOperator1 a
   | Op2 BackendOperator2 a a
 
 derive instance Eq a => Eq (BackendOperator a)
 
+-- | Unary operators.
 data BackendOperator1
   = OpBooleanNot
   | OpIntBitNot
@@ -77,6 +83,7 @@ data BackendOperator1
 derive instance Eq BackendOperator1
 derive instance Ord BackendOperator1
 
+-- | Binary operators.
 data BackendOperator2
   = OpArrayIndex
   | OpBooleanAnd
@@ -99,6 +106,7 @@ data BackendOperator2
 derive instance Eq BackendOperator2
 derive instance Ord BackendOperator2
 
+-- | Arithmetic operators for numbers and integers.
 data BackendOperatorNum
   = OpAdd
   | OpDivide
@@ -108,6 +116,7 @@ data BackendOperatorNum
 derive instance Eq BackendOperatorNum
 derive instance Ord BackendOperatorNum
 
+-- | Comparison operators.
 data BackendOperatorOrd
   = OpEq
   | OpNotEq
@@ -119,6 +128,7 @@ data BackendOperatorOrd
 derive instance Eq BackendOperatorOrd
 derive instance Ord BackendOperatorOrd
 
+-- | Represents side-effectful operations like reference management.
 data BackendEffect a
   = EffectRefNew a
   | EffectRefRead a
@@ -259,5 +269,6 @@ instance Traversable BackendEffect where
     EffectRefRead a -> EffectRefRead <$> f a
     EffectRefWrite a b -> EffectRefWrite <$> f a <*> f b
 
+-- | A type class for types that can be viewed as `BackendSyntax`.
 class HasSyntax a where
   syntaxOf :: a -> Maybe (BackendSyntax a)

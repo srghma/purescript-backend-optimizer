@@ -6,6 +6,7 @@ import Data.Array.NonEmpty as NonEmptyArray
 import Data.Array.NonEmpty.Internal (NonEmptyArray)
 import Partial.Unsafe (unsafePartial)
 
+-- | Left-associative fold of a `NonEmptyArray` using the first element as the initial value.
 foldl1Array :: forall a b. (b -> a -> b) -> (a -> b) -> NonEmptyArray a -> b
 foldl1Array f g arr = go 1 (g (NonEmptyArray.head arr))
   where
@@ -15,6 +16,7 @@ foldl1Array f g arr = go 1 (g (NonEmptyArray.head arr))
     | otherwise =
         go (ix + 1) (f acc (unsafePartial (NonEmptyArray.unsafeIndex arr ix)))
 
+-- | Right-associative fold of a `NonEmptyArray` using the last element as the initial value.
 foldr1Array :: forall a b. (a -> b -> b) -> (a -> b) -> NonEmptyArray a -> b
 foldr1Array f g arr = go (NonEmptyArray.length arr - 2) (g (NonEmptyArray.last arr))
   where

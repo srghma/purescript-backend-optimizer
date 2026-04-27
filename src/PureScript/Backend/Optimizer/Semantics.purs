@@ -35,6 +35,7 @@ data MkFn a
   = MkFnApplied a
   | MkFnNext (Maybe Ident) (a -> MkFn a)
 
+-- | Represents the semantics of backend expressions during evaluation.
 data BackendSemantics
   = SemRef EvalRef (Array ExternSpine) (Lazy BackendSemantics)
   | SemLam (Maybe Ident) (BackendSemantics -> BackendSemantics)
@@ -65,6 +66,7 @@ data BackendSemantics
 
 data SemConditional a = SemConditional (Lazy a) (Lazy a)
 
+-- | Represents a backend expression, which can be either syntax or a rewrite.
 data BackendExpr
   = ExprSyntax BackendAnalysis (BackendSyntax BackendExpr)
   | ExprRewrite BackendAnalysis (BackendRewrite BackendExpr)
@@ -91,6 +93,7 @@ type EffectBindingAssoc a =
   , pure :: Boolean
   }
 
+-- | Represents different types of expression rewrites performed during optimization.
 data BackendRewrite a
   = RewriteInline (Maybe Ident) Level a a
   | RewriteUncurry (Maybe Ident) Level (NonEmptyArray (Tuple (Maybe Ident) Level)) a a
@@ -1646,6 +1649,7 @@ newtype NeutralExpr = NeutralExpr (BackendSyntax NeutralExpr)
 
 derive instance Newtype NeutralExpr _
 
+-- | Main entry point for optimizing a backend expression.
 optimize :: Boolean -> Ctx -> Env -> Qualified Ident -> Int -> BackendExpr -> Tuple (Array BackendExpr) BackendExpr
 optimize traceSteps ctx env (Qualified mn (Ident id)) initN originalExpr =
   go (if traceSteps then pure originalExpr else List.Nil) initN originalExpr

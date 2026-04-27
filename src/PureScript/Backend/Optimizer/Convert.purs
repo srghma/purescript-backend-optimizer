@@ -116,6 +116,7 @@ type ConvertEnv =
 
 type ConvertM = Function ConvertEnv
 
+-- | Convert a CoreFn `Module` to a `BackendModule`.
 toBackendModule :: Module Ann -> ConvertM (Tuple OptimizationSteps BackendModule)
 toBackendModule (Module mod) env = do
   let

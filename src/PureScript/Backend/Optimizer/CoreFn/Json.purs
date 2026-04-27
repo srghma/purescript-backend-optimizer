@@ -122,6 +122,7 @@ decodeImport decodeAnn' json = do
   mod <- getField decodeModuleName obj "moduleName"
   pure $ Import ann mod
 
+-- | Decode a JSON value into a CoreFn `Module`.
 decodeModule :: Json -> JsonDecode (Module Ann)
 decodeModule = decodeModule' decodeAnn
 
