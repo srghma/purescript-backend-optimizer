@@ -16,6 +16,7 @@ import PureScript.Backend.Optimizer.CoreFn (Ident(..), Literal(..), ModuleName(.
 import PureScript.Backend.Optimizer.Semantics (BackendSemantics(..), Env, EvalRef(..), ExternSpine(..), evalAccessor, evalApp, evalAssocOp, evalMkFn, evalPrimOp, evalUncurriedApp, evalUncurriedEffectApp, evalUpdate, liftBoolean, makeEffectBind, makeLet)
 import PureScript.Backend.Optimizer.Syntax (BackendAccessor(..), BackendEffect(..), BackendOperator(..), BackendOperator1(..), BackendOperator2(..), BackendOperatorNum(..), BackendOperatorOrd(..))
 
+-- | A function that evaluates a foreign function call.
 type ForeignEval =
   Env -> Qualified Ident -> Array ExternSpine -> Maybe BackendSemantics
 
@@ -25,6 +26,7 @@ type ForeignSemantics =
 qualified :: String -> String -> Qualified Ident
 qualified mod id = Qualified (Just (ModuleName mod)) (Ident id)
 
+-- | Default semantics for common foreign modules.
 coreForeignSemantics :: Map (Qualified Ident) ForeignEval
 coreForeignSemantics = Map.fromFoldable semantics
   where

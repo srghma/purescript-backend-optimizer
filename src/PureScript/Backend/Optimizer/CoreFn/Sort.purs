@@ -84,6 +84,7 @@ pullResult (Pull { result }) = result
 resumePull :: forall a. Pull a -> Module a -> Pull a
 resumePull (Pull { resume }) = resume
 
+-- | Topologically sort a list of modules based on their imports.
 sortModules :: forall f a. Foldable f => f (Module a) -> List (Module a)
 sortModules init = do
   let modIndex = foldr (\m -> Map.insert (moduleName m) (Tuple false m)) Map.empty init

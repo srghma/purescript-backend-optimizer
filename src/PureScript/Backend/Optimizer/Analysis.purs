@@ -16,6 +16,7 @@ import Data.Tuple (Tuple(..), snd)
 import PureScript.Backend.Optimizer.CoreFn (Ident, Literal(..), Qualified)
 import PureScript.Backend.Optimizer.Syntax (class HasSyntax, BackendAccessor(..), BackendOperator(..), BackendOperator1(..), BackendSyntax(..), Level, Pair(..), sndPair, syntaxOf)
 
+-- | Represents how a variable is captured.
 data Capture = CaptureNone | CaptureBranch | CaptureClosure
 
 derive instance Eq Capture
@@ -27,6 +28,7 @@ instance Semigroup Capture where
 instance Monoid Capture where
   mempty = CaptureNone
 
+-- | Information about the usage of a variable.
 newtype Usage = Usage
   { total :: Int
   , captured :: Capture
@@ -61,6 +63,7 @@ instance Monoid Usage where
     , update: 0
     }
 
+-- | Complexity of an expression.
 data Complexity = Trivial | Deref | KnownSize | NonTrivial
 
 derive instance Eq Complexity
@@ -72,6 +75,7 @@ instance Semigroup Complexity where
 instance Monoid Complexity where
   mempty = Trivial
 
+-- | The result of evaluating an expression.
 data ResultTerm = KnownNeutral | Unknown
 
 derive instance Eq ResultTerm
@@ -85,6 +89,7 @@ instance Semigroup ResultTerm where
 instance Monoid ResultTerm where
   mempty = KnownNeutral
 
+-- | The complete analysis result for an expression.
 newtype BackendAnalysis = BackendAnalysis
   { usages :: Map Level Usage
   , size :: Int
@@ -194,12 +199,14 @@ withResult r (BackendAnalysis s) = BackendAnalysis s { result = r }
 externs :: BackendAnalysis -> BackendAnalysis
 externs (BackendAnalysis s) = BackendAnalysis s { externs = true }
 
+-- | A type class for types that have associated analysis information.
 class HasAnalysis a where
   analysisOf :: a -> BackendAnalysis
 
 resultOf :: forall a. HasAnalysis a => a -> ResultTerm
 resultOf = analysisOf >>> unwrap >>> _.result
 
+-- | Analyze a backend expression.
 analyze :: forall a. HasAnalysis a => HasSyntax a => (Qualified Ident -> Maybe String -> Maybe BackendAnalysis) -> BackendSyntax a -> BackendAnalysis
 analyze externAnalysis expr = case expr of
   Var qi ->
