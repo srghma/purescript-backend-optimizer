@@ -6,42 +6,16 @@ on:
 
 jobs:
   build:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macOS-latest] # windows disabled for unknown spago reasons
-    runs-on: ${{ matrix.os }}
-
+    name: Build Lean 4
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Lean 4
+        uses: leanprover/lean-action@v1
         with:
-          node-version: 22
-          cache: 'npm'
+          auto-bundle-release: false
 
-      - name: Cache PureScript dependencies
-        uses: actions/cache@v4
-        with:
-          key: ${{ runner.os }}-spago-${{ hashFiles('**/*.dhall') }}
-          path: |
-            .spago
-            output
-
-      - name: Install npm dependencies
-        run: npm install --include=dev
-
-      - name: Install dependencies
-        run: npm run install
-
-      - name: Build project
-        run: npm run build
-
-      - name: Run snapshots
-        run: npm run test
-
-      - name: Test output-diff (Linux only)
-        if: matrix.os == 'ubuntu-latest'
-        run: cd backend-es && npm run test:output-diff
-
-      - name: Check formatting (Linux only)
-        if: matrix.os == 'ubuntu-latest'
-        run: npm run format:check
+      - name: Build
+        run: lake build

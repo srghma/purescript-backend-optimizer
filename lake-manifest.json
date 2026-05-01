@@ -1,0 +1,16 @@
+{"version": "1.2.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"url": "https://github.com/leanprover/std4",
+   "type": "git",
+   "subDir": null,
+   "scope": "",
+   "rev": "5169c93a9be986ac9d937fed59c89302cf7cd62a",
+   "name": "std",
+   "manifestFile": "lake-manifest.json",
+   "inputRev": "main",
+   "inherited": false,
+   "configFile": "lakefile.toml"}],
+ "name": "«purescript-backend-optimizer»",
+ "lakeDir": ".lake",
+ "fixedToolchain": false}
