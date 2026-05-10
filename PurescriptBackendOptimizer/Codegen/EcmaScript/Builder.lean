@@ -1,21 +1,21 @@
 import Lean.Data.Json
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Builder
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn.Json
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn.Sort
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Directives
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Directives.Defaults
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Semantics
+import PurescriptBackendOptimizer.Builder
+import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.CoreFn.Json
+import PurescriptBackendOptimizer.CoreFn.Sort
+import PurescriptBackendOptimizer.Directives
+import PurescriptBackendOptimizer.Directives.Defaults
+import PurescriptBackendOptimizer.Semantics
 
-namespace PureScript.Backend.Optimizer.Codegen.EcmaScript.Builder
+namespace PurescriptBackendOptimizer.Codegen.EcmaScript.Builder
 
-open Lean
-open PureScript.Backend.Optimizer.Builder
-open PureScript.Backend.Optimizer.CoreFn
-open PureScript.Backend.Optimizer.CoreFn.Json
-open PureScript.Backend.Optimizer.CoreFn.Sort
-open PureScript.Backend.Optimizer.Directives
-open PureScript.Backend.Optimizer.Semantics
+open PurescriptBackendOptimizer.Lean
+open PurescriptBackendOptimizer.Builder
+open PurescriptBackendOptimizer.CoreFn
+open PurescriptBackendOptimizer.CoreFn.Json
+open PurescriptBackendOptimizer.CoreFn.Sort
+open PurescriptBackendOptimizer.Directives
+open PurescriptBackendOptimizer.Semantics
 
 private partial def collectCoreFnPaths (dir : System.FilePath) : IO (Array System.FilePath) := do
   let mut paths := #[]
@@ -53,6 +53,6 @@ def externalDirectivesFromFile (filePath : System.FilePath) : IO InlineDirective
   pure (parseDirectiveFile fileContent).directives
 
 def defaultDirectiveMap : InlineDirectiveMap :=
-  (parseDirectiveFile PureScript.Backend.Optimizer.Directives.Defaults.defaultDirectives).directives
+  (parseDirectiveFile Directives.Defaults.defaultDirectives).directives
 
-end PureScript.Backend.Optimizer.Codegen.EcmaScript.Builder
+end Codegen.EcmaScript.Builder

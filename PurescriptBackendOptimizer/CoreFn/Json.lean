@@ -1,11 +1,11 @@
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
+import PurescriptBackendOptimizer.CoreFn
 import Lean.Data.Json
 import Lean.Data.Json.FromToJson
 
-namespace PureScript.Backend.Optimizer.CoreFn.Json
+namespace PurescriptBackendOptimizer.CoreFn.Json
 
-open PureScript.Backend.Optimizer.CoreFn
-open Lean
+open PurescriptBackendOptimizer.CoreFn
+open PurescriptBackendOptimizer.Lean
 
 def withContext (ctx : String) (x : Except String α) : Except String α :=
   x.mapError (fun err => s!"{ctx}: {err}")
@@ -220,4 +220,4 @@ def decodeModule (decAnn : Json -> Except String a) (j : Json) : Except String (
   let comments <- (getField j "comments" >>= decodeArray decodeComment)
   return { name, path, span, imports, exports, reExports, decls, «foreign» := foreign_, comments }
 
-end PureScript.Backend.Optimizer.CoreFn.Json
+end CoreFn.Json

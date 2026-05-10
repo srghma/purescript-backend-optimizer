@@ -1,28 +1,28 @@
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Analysis
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Codegen.EcmaScript.Builder
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Codegen.EcmaScript.Common
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Codegen.EcmaScript.Syntax
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Codegen.Tco
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Convert
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Semantics
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Syntax
+import PurescriptBackendOptimizer.Analysis
+import PurescriptBackendOptimizer.Codegen.EcmaScript.Builder
+import PurescriptBackendOptimizer.Codegen.EcmaScript.Common
+import PurescriptBackendOptimizer.Codegen.EcmaScript.Syntax
+import PurescriptBackendOptimizer.Codegen.Tco
+import PurescriptBackendOptimizer.Convert
+import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.Semantics
+import PurescriptBackendOptimizer.Syntax
 import Std.Data.TreeMap
 import Std.Data.TreeSet
 
 set_option autoImplicit false
 
-namespace PureScript.Backend.Optimizer.Codegen.EcmaScript.Convert
+namespace PurescriptBackendOptimizer.Codegen.EcmaScript.Convert
 
-open PureScript.Backend.Optimizer.Analysis
-open PureScript.Backend.Optimizer.Codegen.EcmaScript.Builder
-open PureScript.Backend.Optimizer.Codegen.EcmaScript.Common
-open PureScript.Backend.Optimizer.Codegen.EcmaScript.Syntax
-open PureScript.Backend.Optimizer.Codegen.Tco
-open PureScript.Backend.Optimizer.Convert
-open PureScript.Backend.Optimizer.CoreFn
-open PureScript.Backend.Optimizer.Semantics
-open PureScript.Backend.Optimizer.Syntax
+open PurescriptBackendOptimizer.Analysis
+open PurescriptBackendOptimizer.Codegen.EcmaScript.Builder
+open PurescriptBackendOptimizer.Codegen.EcmaScript.Common
+open PurescriptBackendOptimizer.Codegen.EcmaScript.Syntax
+open PurescriptBackendOptimizer.Codegen.Tco
+open PurescriptBackendOptimizer.Convert
+open PurescriptBackendOptimizer.CoreFn
+open PurescriptBackendOptimizer.Semantics
+open PurescriptBackendOptimizer.Syntax
 
 variable {α : Type}
 
@@ -481,7 +481,7 @@ mutual
         env
     let tcoEnv := topLevelTcoEnvGroup env.currentModule group.bindings
     let results := group.bindings.map (fun pair =>
-      let tcoExpr : TcoExpr := PureScript.Backend.Optimizer.Codegen.Tco.analyze tcoEnv pair.snd
+      let tcoExpr : TcoExpr := Codegen.Tco.analyze tcoEnv pair.snd
       (pair.fst, codegenExpr inliner env' tcoExpr))
     (results.map (fun pair => (esBinding (ToEsIdent.toEsIdent (α := Ident) pair.fst) pair.snd : EsExpr)), env')
 
@@ -498,7 +498,7 @@ mutual
                   if mn == currentModule then !group.contains (CodegenRef.CodegenTopLevel qual.value) else true
               | none => true
           | .Local ident level => !group.contains (CodegenRef.CodegenLocal { ident, level })
-          | .Lit lit => (PureScript.Backend.Optimizer.CoreFn.Literal.map (fun _ => ()) lit |> (fun _ => true)) -- Simplified check
+          | .Lit lit => (CoreFn.Literal.map (fun _ => ()) lit |> (fun _ => true)) -- Simplified check
           | .Accessor a _ => go a
           | .Update a b => go a && b.all (go ∘ (·.value))
           | .CtorSaturated _ _ _ _ fields => fields.all (go ∘ (·.snd))

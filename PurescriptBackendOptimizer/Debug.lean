@@ -1,4 +1,4 @@
-namespace PureScript.Backend.Optimizer.Debug
+namespace PurescriptBackendOptimizer.Debug
 
 def traceWhen (_ : Bool) (_ : α) (value : β) : β :=
   value
@@ -9,4 +9,4 @@ def spyWhen (_ : Bool) (value : α) : α :=
 def time (_ : String) (f : Unit → α) : α :=
   f ()
 
-end PureScript.Backend.Optimizer.Debug
+end Debug

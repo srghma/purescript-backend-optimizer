@@ -1,14 +1,14 @@
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Semantics
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Syntax
+import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.Semantics
+import PurescriptBackendOptimizer.Syntax
 import Std.Data.TreeMap
 import Std.Data.TreeSet
 
-namespace PureScript.Backend.Optimizer.Codegen.Tco
+namespace PurescriptBackendOptimizer.Codegen.Tco
 
-open PureScript.Backend.Optimizer.CoreFn
-open PureScript.Backend.Optimizer.Semantics
-open PureScript.Backend.Optimizer.Syntax
+open PurescriptBackendOptimizer.CoreFn
+open PurescriptBackendOptimizer.Semantics
+open PurescriptBackendOptimizer.Syntax
 
 
 inductive TcoRef
@@ -376,4 +376,4 @@ partial def analyze (env : TcoEnv) : NeutralExpr → TcoExpr
   | .ExprRewrite _ _ =>
       .TcoExpr ∅ .PrimUndefined
 
-end PureScript.Backend.Optimizer.Codegen.Tco
+end Codegen.Tco

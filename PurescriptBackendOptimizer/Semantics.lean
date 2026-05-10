@@ -1,15 +1,15 @@
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Syntax
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Analysis
+import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.Syntax
+import PurescriptBackendOptimizer.Analysis
 import Std.Data.TreeMap
 
-namespace PureScript.Backend.Optimizer.Semantics
+namespace PurescriptBackendOptimizer.Semantics
 
-open PureScript.Backend.Optimizer.CoreFn
-open PureScript.Backend.Optimizer.Syntax
-open PureScript.Backend.Optimizer.Analysis
+open PurescriptBackendOptimizer.CoreFn
+open PurescriptBackendOptimizer.Syntax
+open PurescriptBackendOptimizer.Analysis
 
-abbrev PSIdent := PureScript.Backend.Optimizer.CoreFn.Ident
+abbrev PSIdent := CoreFn.Ident
 
 inductive EvalRef where
   | EvalExtern (name : Qualified PSIdent)
@@ -965,4 +965,4 @@ partial def foldBackendExpr {α : Type} [Inhabited α] (foldSyntax : BackendSynt
 def freeze (init : BackendExpr) : BackendAnalysis × NeutralExpr :=
   (HasAnalysis.analysisOf init, foldBackendExpr (fun syn => .ExprSyntax default syn) (fun _ neutral => neutral) init)
 
-end PureScript.Backend.Optimizer.Semantics
+end Semantics

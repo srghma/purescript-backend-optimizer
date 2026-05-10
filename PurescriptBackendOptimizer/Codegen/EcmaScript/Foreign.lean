@@ -1,17 +1,17 @@
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Semantics
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Semantics.Foreign
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Syntax
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Utils
+import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.Semantics
+import PurescriptBackendOptimizer.Semantics.Foreign
+import PurescriptBackendOptimizer.Syntax
+import PurescriptBackendOptimizer.Utils
 import Std.Data.TreeMap
 
-namespace PureScript.Backend.Optimizer.Codegen.EcmaScript.Foreign
+namespace PurescriptBackendOptimizer.Codegen.EcmaScript.Foreign
 
-open PureScript.Backend.Optimizer.CoreFn
-open PureScript.Backend.Optimizer.Semantics
-open PureScript.Backend.Optimizer.Semantics.Foreign
-open PureScript.Backend.Optimizer.Syntax
-open PureScript.Backend.Optimizer.Utils
+open PurescriptBackendOptimizer.CoreFn
+open PurescriptBackendOptimizer.Semantics
+open PurescriptBackendOptimizer.Semantics.Foreign
+open PurescriptBackendOptimizer.Syntax
+open PurescriptBackendOptimizer.Utils
 
 private def litInt (n : Int) : BackendSemantics :=
   .NeutLit (.LitInt n)
@@ -162,4 +162,4 @@ def esForeignSemantics : Std.TreeMap (Qualified Ident) ForeignEval :=
     |>.insert foreignObjectMember.1 foreignObjectMember.2
     |>.insert foreignObjectStUnsafeUnsafeFreeze.1 foreignObjectStUnsafeUnsafeFreeze.2
 
-end PureScript.Backend.Optimizer.Codegen.EcmaScript.Foreign
+end Codegen.EcmaScript.Foreign

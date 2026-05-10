@@ -1,10 +1,10 @@
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Semantics
+import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.Semantics
 
-namespace PureScript.Backend.Optimizer.Directives
+namespace PurescriptBackendOptimizer.Directives
 
-open PureScript.Backend.Optimizer.CoreFn
-open PureScript.Backend.Optimizer.Semantics
+open PurescriptBackendOptimizer.CoreFn
+open PurescriptBackendOptimizer.Semantics
 
 -- String helpers using the new String.Slice API
 private def strTrim (s : String) : String :=
@@ -133,4 +133,4 @@ def parseDirectiveHeader (modName : ModuleName) (comments : Array Comment)
     | _ => result
   ) { errors := #[], locals := (∅ : InlineDirectiveMap), exports := (∅ : InlineDirectiveMap) }
 
-end PureScript.Backend.Optimizer.Directives
+end Directives

@@ -1,10 +1,10 @@
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Syntax
+import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.Syntax
 import Std.Data.HashSet
 
-namespace PureScript.Backend.Optimizer.Codegen.EcmaScript.Common
+namespace PurescriptBackendOptimizer.Codegen.EcmaScript.Common
 
-open PureScript.Backend.Optimizer.CoreFn
+open PurescriptBackendOptimizer.CoreFn
 
 private def esReservedNames : Std.HashSet String :=
   Std.HashSet.ofList
@@ -60,4 +60,4 @@ def esEscapeProp (prop : String) : Option String :=
 def esModuleName (mn : ModuleName) : String :=
   esEscapeIdent mn.name
 
-end PureScript.Backend.Optimizer.Codegen.EcmaScript.Common
+end Codegen.EcmaScript.Common

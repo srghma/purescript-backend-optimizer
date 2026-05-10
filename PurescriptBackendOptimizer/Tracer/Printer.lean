@@ -1,14 +1,14 @@
 import Init.Data.Format.Basic
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Convert
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Semantics
+import PurescriptBackendOptimizer.Convert
+import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.Semantics
 
-namespace PureScript.Backend.Optimizer.Tracer.Printer
+namespace PurescriptBackendOptimizer.Tracer.Printer
 
-open PureScript.Backend.Optimizer.Convert
-open PureScript.Backend.Optimizer.CoreFn
-open PureScript.Backend.Optimizer.Semantics
-open Std
+open PurescriptBackendOptimizer.Convert
+open PurescriptBackendOptimizer.CoreFn
+open PurescriptBackendOptimizer.Semantics
+open PurescriptBackendOptimizer.Std
 
 def printIdent (ident : Ident) : String :=
   ident.name
@@ -40,4 +40,4 @@ def printModuleSteps (modName : ModuleName) (steps : OptimizationSteps) : Format
         acc ++ Format.line ++ Format.line ++ printSteps qual exprs)
     Format.nil
 
-end PureScript.Backend.Optimizer.Tracer.Printer
+end Tracer.Printer

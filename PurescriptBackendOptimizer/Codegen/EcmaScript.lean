@@ -1,21 +1,21 @@
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Codegen.EcmaScript.Common
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Codegen.EcmaScript.Convert
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Codegen.EcmaScript.Inline
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Codegen.EcmaScript.Syntax
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Convert
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Semantics
+import PurescriptBackendOptimizer.Codegen.EcmaScript.Common
+import PurescriptBackendOptimizer.Codegen.EcmaScript.Convert
+import PurescriptBackendOptimizer.Codegen.EcmaScript.Inline
+import PurescriptBackendOptimizer.Codegen.EcmaScript.Syntax
+import PurescriptBackendOptimizer.Convert
+import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.Semantics
 
-namespace PureScript.Backend.Optimizer.Codegen.EcmaScript
+namespace PurescriptBackendOptimizer.Codegen.EcmaScript
 
-open PureScript.Backend.Optimizer.Convert
-open PureScript.Backend.Optimizer.CoreFn
-open PureScript.Backend.Optimizer.Semantics
-open PureScript.Backend.Optimizer.Syntax
-open PureScript.Backend.Optimizer.Codegen.EcmaScript.Common
-open PureScript.Backend.Optimizer.Codegen.EcmaScript.Convert
-open PureScript.Backend.Optimizer.Codegen.EcmaScript.Inline
-open PureScript.Backend.Optimizer.Codegen.EcmaScript.Syntax
+open PurescriptBackendOptimizer.Convert
+open PurescriptBackendOptimizer.CoreFn
+open PurescriptBackendOptimizer.Semantics
+open PurescriptBackendOptimizer.Syntax
+open PurescriptBackendOptimizer.Codegen.EcmaScript.Common
+open PurescriptBackendOptimizer.Codegen.EcmaScript.Convert
+open PurescriptBackendOptimizer.Codegen.EcmaScript.Inline
+open PurescriptBackendOptimizer.Codegen.EcmaScript.Syntax
 
 private partial def exprUsesRuntime : EsExpr → Bool
   | .mk _ (.EsRuntime _) => true
@@ -125,4 +125,4 @@ def codegenModule (options : Convert.CodegenOptions)
   
   String.intercalate "\n" (commentLines ++ runtimeImportLines ++ importLines ++ foreignImportLines ++ dataTypeLines ++ bindingLines ++ exportLines ++ foreignExportLines ++ [""])
 
-end PureScript.Backend.Optimizer.Codegen.EcmaScript
+end Codegen.EcmaScript

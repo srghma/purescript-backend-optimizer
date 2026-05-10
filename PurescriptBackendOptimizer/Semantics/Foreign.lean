@@ -1,13 +1,13 @@
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Semantics
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Syntax
+import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.Semantics
+import PurescriptBackendOptimizer.Syntax
 import Std.Data.TreeMap
 
-namespace PureScript.Backend.Optimizer.Semantics.Foreign
+namespace PurescriptBackendOptimizer.Semantics.Foreign
 
-open PureScript.Backend.Optimizer.CoreFn
-open PureScript.Backend.Optimizer.Semantics
-open PureScript.Backend.Optimizer.Syntax
+open PurescriptBackendOptimizer.CoreFn
+open PurescriptBackendOptimizer.Semantics
+open PurescriptBackendOptimizer.Syntax
 
 abbrev ForeignSemantics := Qualified Ident × ForeignEval
 
@@ -489,4 +489,4 @@ def coreForeignSemantics : Std.TreeMap (Qualified Ident) ForeignEval :=
     |>.insert dataArrayNonEmptyLength.1 dataArrayNonEmptyLength.2
     |>.insert dataArrayNonEmptyUnsafeIndex.1 dataArrayNonEmptyUnsafeIndex.2
 
-end PureScript.Backend.Optimizer.Semantics.Foreign
+end Semantics.Foreign

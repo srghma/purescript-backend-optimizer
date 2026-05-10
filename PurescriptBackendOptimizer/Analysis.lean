@@ -1,12 +1,12 @@
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Syntax
+import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.Syntax
 import Std.Data.TreeMap
 import Std.Data.TreeSet
 
-namespace PureScript.Backend.Optimizer.Analysis
+namespace PurescriptBackendOptimizer.Analysis
 
-open PureScript.Backend.Optimizer.CoreFn
-open PureScript.Backend.Optimizer.Syntax
+open PurescriptBackendOptimizer.CoreFn
+open PurescriptBackendOptimizer.Syntax
 
 inductive Complexity | Trivial | Deref | KnownSize | NonTrivial
   deriving BEq, Ord, Repr
@@ -136,4 +136,4 @@ class HasAnalysis (a : Type) where
 
 def resultOf [HasAnalysis a] (x : a) : ResultTerm := (HasAnalysis.analysisOf x).result
 
-end PureScript.Backend.Optimizer.Analysis
+end Analysis

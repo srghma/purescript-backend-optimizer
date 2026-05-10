@@ -1,19 +1,19 @@
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Analysis
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Convert
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Directives
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Semantics
+import PurescriptBackendOptimizer.Analysis
+import PurescriptBackendOptimizer.Convert
+import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.Directives
+import PurescriptBackendOptimizer.Semantics
 import Std.Data.HashSet
 import Std.Data.TreeMap
 
-namespace PureScript.Backend.Optimizer.Builder
+namespace PurescriptBackendOptimizer.Builder
 
-open PureScript.Backend.Optimizer.Analysis
-open PureScript.Backend.Optimizer.Convert
-open PureScript.Backend.Optimizer.CoreFn
-open PureScript.Backend.Optimizer.Directives
-open PureScript.Backend.Optimizer.Semantics
-open PureScript.Backend.Optimizer.Syntax
+open PurescriptBackendOptimizer.Analysis
+open PurescriptBackendOptimizer.Convert
+open PurescriptBackendOptimizer.CoreFn
+open PurescriptBackendOptimizer.Directives
+open PurescriptBackendOptimizer.Semantics
+open PurescriptBackendOptimizer.Syntax
 
 structure BuildEnv where
   implementations : Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl)
@@ -187,4 +187,4 @@ def buildModules [Monad m] (options : BuildOptions m) (coreFnModules : List (Mod
             rest
   go { directives := options.directives, implementations := ∅, moduleIndex := 0 } coreFnModules
 
-end PureScript.Backend.Optimizer.Builder
+end Builder

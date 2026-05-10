@@ -1,4 +1,4 @@
-namespace PureScript.Backend.Optimizer.CoreFn
+namespace PurescriptBackendOptimizer.CoreFn
 
 structure Ident where
   name : String
@@ -172,4 +172,4 @@ def findProp {a : Type} (key : String) (props : Array (CoreProp a)) : Option a :
 def isPrimModule (m : ModuleName) : Bool :=
   m.name == "Prim" || m.name.startsWith "Prim."
 
-end PureScript.Backend.Optimizer.CoreFn
+end CoreFn

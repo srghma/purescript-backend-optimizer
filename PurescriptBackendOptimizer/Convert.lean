@@ -1,18 +1,18 @@
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Analysis
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Directives
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Semantics
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Syntax
+import PurescriptBackendOptimizer.Analysis
+import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.Directives
+import PurescriptBackendOptimizer.Semantics
+import PurescriptBackendOptimizer.Syntax
 import Std.Data.HashSet
 import Std.Data.TreeMap
 
-namespace PureScript.Backend.Optimizer.Convert
+namespace PurescriptBackendOptimizer.Convert
 
-open PureScript.Backend.Optimizer.Analysis
-open PureScript.Backend.Optimizer.CoreFn
-open PureScript.Backend.Optimizer.Directives
-open PureScript.Backend.Optimizer.Semantics
-open PureScript.Backend.Optimizer.Syntax
+open PurescriptBackendOptimizer.Analysis
+open PurescriptBackendOptimizer.CoreFn
+open PurescriptBackendOptimizer.Directives
+open PurescriptBackendOptimizer.Semantics
+open PurescriptBackendOptimizer.Syntax
 
 abbrev OptimizationSteps := Array (Qualified Ident × Array BackendExpr)
 
@@ -670,4 +670,4 @@ def toBackendModule (mod : Module Ann) (env : ConvertEnv) : OptimizationSteps ×
 def toBackendTopLevelBindingGroups (binds : Array (Bind Ann)) (env : ConvertEnv) (_ext : TopLevelExt) : Array BackendBindingGroup :=
   binds.map (toBackendBindingGroup env)
 
-end PureScript.Backend.Optimizer.Convert
+end Convert

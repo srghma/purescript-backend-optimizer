@@ -1,10 +1,10 @@
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
+import PurescriptBackendOptimizer.CoreFn
 import Std.Data.TreeMap
 import Std.Data.TreeSet
 
-namespace PureScript.Backend.Optimizer.CoreFn.Sort
+namespace PurescriptBackendOptimizer.CoreFn.Sort
 
-open PureScript.Backend.Optimizer.CoreFn
+open PurescriptBackendOptimizer.CoreFn
 
 private inductive StackEntry (a : Type) where
   | Emit (mod : Module a)
@@ -57,4 +57,4 @@ def pullResult (p : Pull a) : Sum (Std.TreeSet ModuleName) (List (Module a)) :=
   else
     .inl p.needed
 
-end PureScript.Backend.Optimizer.CoreFn.Sort
+end CoreFn.Sort

@@ -1,8 +1,8 @@
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
+import PurescriptBackendOptimizer.CoreFn
 
-namespace PureScript.Backend.Optimizer.Syntax
+namespace PurescriptBackendOptimizer.Syntax
 
-open PureScript.Backend.Optimizer.CoreFn
+open PurescriptBackendOptimizer.CoreFn
 
 structure Level where
   value : Int
@@ -164,4 +164,4 @@ def effectChildren {a : Type} : BackendEffect a → Array a
 class HasSyntax (a : Type) where
   syntaxOf : a → Option (BackendSyntax a)
 
-end PureScript.Backend.Optimizer.Syntax
+end Syntax

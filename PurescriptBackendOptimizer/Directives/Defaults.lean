@@ -1,4 +1,4 @@
-namespace PureScript.Backend.Optimizer.Directives.Defaults
+namespace PurescriptBackendOptimizer.Directives.Defaults
 
 def defaultDirectives : String :=
   "
@@ -145,4 +145,4 @@ def defaultDirectives : String :=
   Record.Builder.rename arity=8
   "
 
-end PureScript.Backend.Optimizer.Directives.Defaults
+end Directives.Defaults

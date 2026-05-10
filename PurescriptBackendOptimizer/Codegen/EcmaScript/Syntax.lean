@@ -1,12 +1,12 @@
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Codegen.EcmaScript.Common
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
+import PurescriptBackendOptimizer.Codegen.EcmaScript.Common
+import PurescriptBackendOptimizer.CoreFn
 import Lean.Data.Format
 import Std.Data.HashSet
 
-namespace PureScript.Backend.Optimizer.Codegen.EcmaScript.Syntax
+namespace PurescriptBackendOptimizer.Codegen.EcmaScript.Syntax
 
-open PureScript.Backend.Optimizer.CoreFn
-open PureScript.Backend.Optimizer.Codegen.EcmaScript.Common
+open PurescriptBackendOptimizer.CoreFn
+open PurescriptBackendOptimizer.Codegen.EcmaScript.Common
 
 inductive EsIdent
   | Embedded (ident : Ident) (suffix : String)
@@ -356,4 +356,4 @@ def esLazyBinding (expr : EsExpr) : EsExpr :=
 def esAssignIdent (ident : EsIdent) (expr : EsExpr) : EsExpr :=
   build (EsSyntax.EsAssign (build (EsSyntax.EsIdent { moduleName := none, value := ident })) expr)
 
-end PureScript.Backend.Optimizer.Codegen.EcmaScript.Syntax
+end Codegen.EcmaScript.Syntax

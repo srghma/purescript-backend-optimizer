@@ -1,15 +1,15 @@
 import PurescriptBackendOptimizer
 import Lean.Data.Json
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Codegen.EcmaScript.Foreign
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Semantics.Foreign
+import PurescriptBackendOptimizer.Codegen.EcmaScript.Foreign
+import PurescriptBackendOptimizer.Semantics.Foreign
 
-open PureScript.Backend.Optimizer.Builder
-open PureScript.Backend.Optimizer.Codegen.EcmaScript
-open PureScript.Backend.Optimizer.Codegen.EcmaScript.Builder
-open PureScript.Backend.Optimizer.Codegen.EcmaScript.Foreign
-open PureScript.Backend.Optimizer.Convert
-open PureScript.Backend.Optimizer.CoreFn
-open PureScript.Backend.Optimizer.Semantics
+open PurescriptBackendOptimizer.Builder
+open PurescriptBackendOptimizer.Codegen.EcmaScript
+open PurescriptBackendOptimizer.Codegen.EcmaScript.Builder
+open PurescriptBackendOptimizer.Codegen.EcmaScript.Foreign
+open PurescriptBackendOptimizer.Convert
+open PurescriptBackendOptimizer.CoreFn
+open PurescriptBackendOptimizer.Semantics
 
 private def mergeForeignSemantics
     (lhs rhs : Std.TreeMap (Qualified Ident) ForeignEval) :
@@ -76,7 +76,7 @@ private def runBuild (args : BuildArgs) : IO UInt32 := do
         { analyzeCustom := fun _ _ => none
         , directives := defaultDirectiveMap
         , foreignSemantics := mergeForeignSemantics
-            PureScript.Backend.Optimizer.Semantics.Foreign.coreForeignSemantics
+            Semantics.Foreign.coreForeignSemantics
             esForeignSemantics
         , onPrepareModule := fun build mod => do
             IO.eprintln s!"[{build.moduleIndex + 1}/{build.moduleCount}] {mod.name.name}"

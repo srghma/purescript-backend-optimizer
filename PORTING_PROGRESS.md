@@ -7,11 +7,11 @@ Last updated: 2026-04-20
 All current PureScript modules now have Lean counterparts.
 
 PureScript modules that were previously missing in Lean but are now present:
-- `PureScript.Backend.Optimizer.Codegen.Tco`
-- `PureScript.Backend.Optimizer.Debug`
-- `PureScript.Backend.Optimizer.Codegen.EcmaScript.Convert`
-- `PureScript.Backend.Optimizer.Codegen.EcmaScript.Foreign`
-- `PureScript.Backend.Optimizer.Codegen.EcmaScript.Inline`
+- `Codegen.Tco`
+- `Debug`
+- `Codegen.EcmaScript.Convert`
+- `Codegen.EcmaScript.Foreign`
+- `Codegen.EcmaScript.Inline`
 - `Version`
 
 Lean-only top-level files that do not correspond 1:1 to a PureScript module:

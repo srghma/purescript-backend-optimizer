@@ -1,17 +1,17 @@
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Codegen.EcmaScript.Convert
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Codegen.EcmaScript.Syntax
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Codegen.Tco
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.CoreFn
-import PurescriptBackendOptimizer.PureScript.Backend.Optimizer.Syntax
+import PurescriptBackendOptimizer.Codegen.EcmaScript.Convert
+import PurescriptBackendOptimizer.Codegen.EcmaScript.Syntax
+import PurescriptBackendOptimizer.Codegen.Tco
+import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.Syntax
 import Std.Data.TreeMap
 
-namespace PureScript.Backend.Optimizer.Codegen.EcmaScript.Inline
+namespace PurescriptBackendOptimizer.Codegen.EcmaScript.Inline
 
-open PureScript.Backend.Optimizer.Codegen.EcmaScript.Convert
-open PureScript.Backend.Optimizer.Codegen.EcmaScript.Syntax
-open PureScript.Backend.Optimizer.Codegen.Tco
-open PureScript.Backend.Optimizer.CoreFn
-open PureScript.Backend.Optimizer.Syntax
+open PurescriptBackendOptimizer.Codegen.EcmaScript.Convert
+open PurescriptBackendOptimizer.Codegen.EcmaScript.Syntax
+open PurescriptBackendOptimizer.Codegen.Tco
+open PurescriptBackendOptimizer.CoreFn
+open PurescriptBackendOptimizer.Syntax
 
 private def mkQual (modName ident : String) : Qualified Ident :=
   { moduleName := some { name := modName }, value := { name := ident } }
@@ -330,4 +330,4 @@ def esInlineMap : EsInlineMap :=
 def esInliner : Inliner := fun exprF blockF env qual spine =>
   esInlineMap.get? qual >>= fun inlineCall => inlineCall exprF blockF env qual spine
 
-end PureScript.Backend.Optimizer.Codegen.EcmaScript.Inline
+end Codegen.EcmaScript.Inline
