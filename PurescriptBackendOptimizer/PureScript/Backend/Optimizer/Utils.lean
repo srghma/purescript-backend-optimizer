@@ -1,3 +1,4 @@
+module
 namespace PureScript.Backend.Optimizer.Utils
 
 def foldl1Array {a b : Type} (f : b -> a -> b) (g : a -> b) (as : Array a) : Option b :=
