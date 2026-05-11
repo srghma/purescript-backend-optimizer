@@ -1,3 +1,4 @@
+module
 import PurescriptBackendOptimizer.CoreFn
 import Lean.Data.Json
 import Lean.Data.Json.FromToJson

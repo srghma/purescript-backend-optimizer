@@ -1,3 +1,4 @@
+module
 import PurescriptBackendOptimizer.CoreFn
 import PurescriptBackendOptimizer.Syntax
 import PurescriptBackendOptimizer.Analysis

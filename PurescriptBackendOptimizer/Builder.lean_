@@ -1,3 +1,4 @@
+module
 import PurescriptBackendOptimizer.Analysis
 import PurescriptBackendOptimizer.Convert
 import PurescriptBackendOptimizer.CoreFn

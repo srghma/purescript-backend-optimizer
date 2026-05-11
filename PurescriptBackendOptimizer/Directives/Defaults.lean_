@@ -1,3 +1,4 @@
+module
 namespace PurescriptBackendOptimizer.Directives.Defaults
 
 def defaultDirectives : String :=

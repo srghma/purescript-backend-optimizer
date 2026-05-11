@@ -1,3 +1,4 @@
+module
 import PurescriptBackendOptimizer.Analysis
 import PurescriptBackendOptimizer.Codegen.EcmaScript.Builder
 import PurescriptBackendOptimizer.Codegen.EcmaScript.Common

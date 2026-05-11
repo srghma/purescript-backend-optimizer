@@ -1,3 +1,4 @@
+module
 import Init.Data.Format.Basic
 import PurescriptBackendOptimizer.Convert
 import PurescriptBackendOptimizer.CoreFn

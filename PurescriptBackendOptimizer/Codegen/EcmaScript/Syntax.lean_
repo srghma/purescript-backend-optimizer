@@ -1,3 +1,4 @@
+module
 import PurescriptBackendOptimizer.Codegen.EcmaScript.Common
 import PurescriptBackendOptimizer.CoreFn
 import Lean.Data.Format

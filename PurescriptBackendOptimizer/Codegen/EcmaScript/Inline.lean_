@@ -1,3 +1,4 @@
+module
 import PurescriptBackendOptimizer.Codegen.EcmaScript.Convert
 import PurescriptBackendOptimizer.Codegen.EcmaScript.Syntax
 import PurescriptBackendOptimizer.Codegen.Tco
