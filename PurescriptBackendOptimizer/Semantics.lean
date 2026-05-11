@@ -1,20 +1,25 @@
 module
-import PurescriptBackendOptimizer.CoreFn.Basic
-import PurescriptBackendOptimizer.Syntax
-import PurescriptBackendOptimizer.Analysis
-import Std.Data.TreeMap
+public import Std.Data.TreeMap
+public import Std.Data.TreeSet
+public import PurescriptBackendOptimizer.CoreFn.Basic
+public import PurescriptBackendOptimizer.Syntax
+public import PurescriptBackendOptimizer.Pair
+public import PurescriptBackendOptimizer.Analysis
+public import PurescriptLanguageCstParser.Types.PType
+@[expose] public section
 
 namespace PurescriptBackendOptimizer.Semantics
 
 open PurescriptBackendOptimizer.CoreFn
 open PurescriptBackendOptimizer.Syntax
+open PurescriptLanguageCstParser.Types (Ident ModuleName SourcePos)
+open NonEmpty.ArrayUtil
+open NonEmpty.ArrayCorrectByConstruction
 open PurescriptBackendOptimizer.Analysis
 
-abbrev PSIdent := CoreFn.Ident
-
 inductive EvalRef where
-  | EvalExtern (name : Qualified PSIdent)
-  | EvalLocal (ident : Option PSIdent) (level : Level)
+  | EvalExtern (name : Qualified Ident)
+  | EvalLocal (ident : Option Ident) (level : Level)
 deriving BEq, Ord, Hashable, Repr
 
 inductive InlineAccessor where
@@ -38,7 +43,7 @@ structure CtorMeta where
 deriving BEq, Repr
 
 structure DataTypeMeta where
-  constructors : Std.TreeMap PSIdent CtorMeta
+  constructors : Std.TreeMap Ident CtorMeta
   size : Int
 deriving BEq, Repr
 
@@ -48,18 +53,18 @@ mutual
     | ExprRewrite (ann : BackendAnalysis) (rw : BackendRewrite)
 
   inductive BackendRewrite where
-    | RewriteInline (ident : Option PSIdent) (level : Level) (value : BackendExpr) (body : BackendExpr)
-    | RewriteUncurry (ident : Option PSIdent) (level : Level) (args : Array (Option PSIdent × Level)) (value : BackendExpr) (body : BackendExpr)
-    | RewriteStop (name : Qualified PSIdent)
-    | RewriteUnpackOp (ident : Option PSIdent) (level : Level) (op : UnpackOp) (body : BackendExpr)
-    | RewriteDistBranchesLet (ident : Option PSIdent) (level : Level) (branches : Array (Pair BackendExpr)) (value : BackendExpr) (body : BackendExpr)
+    | RewriteInline (ident : Option Ident) (level : Level) (value : BackendExpr) (body : BackendExpr)
+    | RewriteUncurry (ident : Option Ident) (level : Level) (args : Array (Option Ident × Level)) (value : BackendExpr) (body : BackendExpr)
+    | RewriteStop (name : Qualified Ident)
+    | RewriteUnpackOp (ident : Option Ident) (level : Level) (op : UnpackOp) (body : BackendExpr)
+    | RewriteDistBranchesLet (ident : Option Ident) (level : Level) (branches : Array (Pair BackendExpr)) (value : BackendExpr) (body : BackendExpr)
     | RewriteDistBranchesOp (branches : Array (Pair BackendExpr)) (default : BackendExpr) (op : DistOp)
 
   inductive UnpackOp where
     | UnpackRecord (props : Array (BackendProp BackendExpr))
     | UnpackUpdate (expression : BackendExpr) (updates : Array (BackendProp BackendExpr))
     | UnpackArray (elements : Array BackendExpr)
-    | UnpackData (name : Qualified PSIdent) (type : ConstructorType) (properName : ProperName) (ident : PSIdent) (fields : Array (String × BackendExpr))
+    | UnpackData (name : Qualified Ident) (type : ConstructorType) (properName : ProperName) (ident : Ident) (fields : Array (String × BackendExpr))
 
   inductive DistOp where
     | DistApp (arguments : Array BackendExpr)
@@ -85,13 +90,13 @@ instance : HasSyntax BackendExpr where
 abbrev NeutralExpr := BackendExpr
 
 inductive ExternImpl where
-  | ExternExpr (deps : Array (Qualified PSIdent)) (expr : NeutralExpr)
-  | ExternDict (deps : Array (Qualified PSIdent)) (props : Array (BackendProp (BackendAnalysis × NeutralExpr)))
-  | ExternCtor (datatypeMeta : DataTypeMeta) (type : ConstructorType) (properName : ProperName) (ident : PSIdent) (fieldNames : Array String)
+  | ExternExpr (deps : Array (Qualified Ident)) (expr : NeutralExpr)
+  | ExternDict (deps : Array (Qualified Ident)) (props : Array (BackendProp (BackendAnalysis × NeutralExpr)))
+  | ExternCtor (datatypeMeta : DataTypeMeta) (type : ConstructorType) (properName : ProperName) (ident : Ident) (fieldNames : Array String)
 
 inductive LocalBinding (a : Type) where
   | One (value : a)
-  | Group (bindings : Array (PSIdent × (Unit → a)))
+  | Group (bindings : Array (Ident × (Unit → a)))
 
 mutual
   structure SemEnv where
@@ -101,7 +106,7 @@ mutual
 
   inductive MkFnSem where
     | MkFnApplied (value : BackendSemantics)
-    | MkFnNext (ident : Option PSIdent) (capturedEnv : SemEnv) (body : BackendExpr)
+    | MkFnNext (ident : Option Ident) (capturedEnv : SemEnv) (body : BackendExpr)
     | MkFnNextApply (remaining : Nat) (sem : BackendSemantics) (capturedEnv : SemEnv)
 
   inductive ExternSpine where
@@ -117,27 +122,27 @@ mutual
     | DistPrimOp1 (op : BackendOperator1)
     | DistPrimOp2L (op : BackendOperator2) (rhs : BackendSemantics)
     | DistPrimOp2R (lhs : BackendSemantics) (op : BackendOperator2)
-    | DistLet (macroEnv : SemEnv) (ident : Option PSIdent) (level : Level) (body : BackendExpr)
-    | MkFnNext (macroEnv : SemEnv) (ident : Option PSIdent) (level : Level) (body : BackendExpr)
+    | DistLet (macroEnv : SemEnv) (ident : Option Ident) (level : Level) (body : BackendExpr)
+    | MkFnNext (macroEnv : SemEnv) (ident : Option Ident) (level : Level) (body : BackendExpr)
     | MkUncurriedAppRewrite (macroEnv : SemEnv) (spine : Array BackendSemantics)
 
   inductive BackendSemantics where
     | SemRef (ref : EvalRef) (spine : Array ExternSpine) (next : Unit → BackendSemantics)
-    | SemLam (ident : Option PSIdent) (capturedEnv : SemEnv) (body : BackendExpr)
+    | SemLam (ident : Option Ident) (capturedEnv : SemEnv) (body : BackendExpr)
     | SemMkFn (fn : MkFnSem)
     | SemMkEffectFn (fn : MkFnSem)
-    | SemLet (ident : Option PSIdent) (value : BackendSemantics) (capturedEnv : SemEnv) (body : BackendExpr) (ctxs : List SemBranchContext)
-    | SemLetRec (capturedEnv : SemEnv) (bindings : Array (PSIdent × BackendExpr)) (body : BackendExpr) (ctxs : List SemBranchContext)
-    | SemEffectBind (ident : Option PSIdent) (value : BackendSemantics) (capturedEnv : SemEnv) (body : BackendExpr) (ctxs : List SemBranchContext)
+    | SemLet (ident : Option Ident) (value : BackendSemantics) (capturedEnv : SemEnv) (body : BackendExpr) (ctxs : List SemBranchContext)
+    | SemLetRec (capturedEnv : SemEnv) (bindings : Array (Ident × BackendExpr)) (body : BackendExpr) (ctxs : List SemBranchContext)
+    | SemEffectBind (ident : Option Ident) (value : BackendSemantics) (capturedEnv : SemEnv) (body : BackendExpr) (ctxs : List SemBranchContext)
     | SemEffectPure (value : BackendSemantics)
     | SemEffectDefer (capturedEnv : SemEnv) (body : BackendExpr)
     | SemBranch (branches : Array ((Unit → BackendSemantics) × (Unit → BackendSemantics))) (default : Unit → BackendSemantics) (ctxs : List SemBranchContext)
-    | SemAssocOp (op : Sum (Qualified PSIdent) BackendOperator2) (args : Array BackendSemantics)
-    | NeutLocal (ident : Option PSIdent) (level : Level)
-    | NeutVar (name : Qualified PSIdent)
-    | NeutStop (name : Qualified PSIdent)
-    | NeutData (name : Qualified PSIdent) (type : ConstructorType) (properName : ProperName) (ident : PSIdent) (fields : Array (String × BackendSemantics))
-    | NeutCtorDef (name : Qualified PSIdent) (type : ConstructorType) (properName : ProperName) (ident : PSIdent) (fieldNames : Array String)
+    | SemAssocOp (op : Sum (Qualified Ident) BackendOperator2) (args : Array BackendSemantics)
+    | NeutLocal (ident : Option Ident) (level : Level)
+    | NeutVar (name : Qualified Ident)
+    | NeutStop (name : Qualified Ident)
+    | NeutData (name : Qualified Ident) (type : ConstructorType) (properName : ProperName) (ident : Ident) (fields : Array (String × BackendSemantics))
+    | NeutCtorDef (name : Qualified Ident) (type : ConstructorType) (properName : ProperName) (ident : Ident) (fieldNames : Array String)
     | NeutApp (fn : BackendSemantics) (args : Array BackendSemantics)
     | NeutAccessor (expr : BackendSemantics) (accessor : BackendAccessor)
     | NeutUpdate (expr : BackendSemantics) (updates : Array (BackendProp BackendSemantics))
@@ -155,16 +160,16 @@ instance : Inhabited BackendSemantics := ⟨.NeutPrimUndefined⟩
 instance : Inhabited MkFnSem := ⟨.MkFnApplied .NeutPrimUndefined⟩
 instance : Inhabited SemBranchContext := ⟨.DistAccessor (.GetProp "")⟩
 
-abbrev ImplMap := Std.TreeMap (Qualified PSIdent) (BackendAnalysis × ExternImpl)
+abbrev ImplMap := Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl)
 
 structure Env where
   currentModule : ModuleName
   locals : Array (LocalBinding BackendSemantics)
   directives : InlineDirectiveMap
   implementations : ImplMap
-  foreignSemantics : Std.TreeMap (Qualified PSIdent) (SemEnv → Qualified PSIdent → Array ExternSpine → Option BackendSemantics)
+  foreignSemantics : Std.TreeMap (Qualified Ident) (SemEnv → Qualified Ident → Array ExternSpine → Option BackendSemantics)
 
-abbrev ForeignEval := SemEnv → Qualified PSIdent → Array ExternSpine → Option BackendSemantics
+abbrev ForeignEval := SemEnv → Qualified Ident → Array ExternSpine → Option BackendSemantics
 
 def Env.toSemEnv (env : Env) : SemEnv :=
   { currentModule := env.currentModule, locals := env.locals, directives := env.directives }
@@ -216,7 +221,7 @@ private def snocSpine (spine : Array ExternSpine) : ExternSpine → Array Extern
   | other => spine.push other
 
 private def envForGroup (env : Env) (ref : EvalRef) (acc : InlineAccessor)
-    (group : Array (Qualified PSIdent)) : Env :=
+    (group : Array (Qualified Ident)) : Env :=
   if group.isEmpty then env else addStop env ref acc
 
 def neutralSpine (sem : BackendSemantics) (spine : Array ExternSpine) : BackendSemantics :=
@@ -229,7 +234,7 @@ def neutralSpine (sem : BackendSemantics) (spine : Array ExternSpine) : BackendS
       | .ExternPrimOp op => .NeutPrimOp (.Op1 op hd))
     sem
 
-private def caseExternVar : BackendSemantics → Option (Qualified PSIdent)
+private def caseExternVar : BackendSemantics → Option (Qualified Ident)
   | .NeutVar qual => some qual
   | .SemRef (.EvalExtern qual) #[] _ => some qual
   | sem =>
@@ -281,10 +286,10 @@ def evalUpdate (lhs : BackendSemantics) (props : Array (BackendProp BackendSeman
 def floatLet (binding : BackendSemantics) (k : BackendSemantics → BackendSemantics) : BackendSemantics :=
   k binding
 
-def makeLet (_ : Option PSIdent) (binding : BackendSemantics) (k : BackendSemantics → BackendSemantics) : BackendSemantics :=
+def makeLet (_ : Option Ident) (binding : BackendSemantics) (k : BackendSemantics → BackendSemantics) : BackendSemantics :=
   k binding
 
-def makeEffectBind (ident : Option PSIdent) (binding : BackendSemantics) (_ : BackendSemantics → BackendSemantics) : BackendSemantics :=
+def makeEffectBind (ident : Option Ident) (binding : BackendSemantics) (_ : BackendSemantics → BackendSemantics) : BackendSemantics :=
   .SemEffectBind ident binding { currentModule := { name := "" }, locals := #[], directives := ∅ } default []
 
 mutual
@@ -398,7 +403,7 @@ partial def evalPrimOp (env : Env) : BackendOperator BackendSemantics → Backen
       | _, _, .NeutFail err => .NeutFail err
       | _, lhs, rhs => .NeutPrimOp (.Op2 op lhs rhs)
 
-partial def evalAssocOp (_ : Env) (op : Sum (Qualified PSIdent) BackendOperator2) (a b : BackendSemantics) : BackendSemantics :=
+partial def evalAssocOp (_ : Env) (op : Sum (Qualified Ident) BackendOperator2) (a b : BackendSemantics) : BackendSemantics :=
   .SemAssocOp op #[a, b]
 
 partial def evalMkFn (env : Env) (n : Nat) (sem : BackendSemantics) : MkFnSem :=
@@ -454,7 +459,7 @@ partial def evalUncurriedBeta (env : Env)
     | .MkFnApplied a, rest => fn a rest.toArray
   go mk spine.toList
 
-partial def mkFnFromArgs (env : Env) (args : Array (Option PSIdent × Level)) (body : BackendExpr) : MkFnSem :=
+partial def mkFnFromArgs (env : Env) (args : Array (Option Ident × Level)) (body : BackendExpr) : MkFnSem :=
   match args.toList with
   | [] => .MkFnApplied (eval env body)
   | (ident, _) :: rest =>
@@ -538,7 +543,7 @@ private partial def shouldInlineExternLiteral : Literal BackendExpr → Bool
   | .LitArray values => values.isEmpty
   | .LitRecord props => props.isEmpty
 
-partial def evalExternFromImpl (env : Env) (qual : Qualified PSIdent)
+partial def evalExternFromImpl (env : Env) (qual : Qualified Ident)
     (impl : BackendAnalysis × ExternImpl) (spine : Array ExternSpine) : Option BackendSemantics :=
   match impl, spine with
   | (analysis, .ExternExpr group expr), #[] =>
@@ -612,7 +617,7 @@ partial def evalExternFromImpl (env : Env) (qual : Qualified PSIdent)
         none
   | _, _ => none
 
-partial def evalExternRefFromImpl (env : Env) (qual : Qualified PSIdent) (impl : BackendAnalysis × ExternImpl) : BackendSemantics :=
+partial def evalExternRefFromImpl (env : Env) (qual : Qualified Ident) (impl : BackendAnalysis × ExternImpl) : BackendSemantics :=
   match impl with
   | (_, .ExternExpr group expr) =>
       if isRefExpr expr then
@@ -861,7 +866,7 @@ def purely (ctx : Ctx) : Ctx :=
 def buildDefault (ctx : Ctx) (expr : BackendSyntax BackendExpr) : BackendExpr :=
   .ExprSyntax (ctx.analyzeCustom expr |>.getD default) expr
 
-def buildStop (ctx : Ctx) (stop : Qualified PSIdent) : BackendExpr :=
+def buildStop (ctx : Ctx) (stop : Qualified Ident) : BackendExpr :=
   .ExprRewrite (ctx.analyzeCustom (.Var stop) |>.getD default) (.RewriteStop stop)
 
 def build (ctx : Ctx) (expr : BackendSyntax BackendExpr) : BackendExpr :=
@@ -879,7 +884,7 @@ partial def quote (env : Env) (ctx : Ctx) (sem : BackendSemantics) : BackendExpr
   | .SemLetRec captured bindings body ctxs =>
       let ctx' := purely ctx
       let (level, ctx'') := nextLevel ctx'
-      let neutBindings : Array (PSIdent × (Unit → BackendSemantics)) := bindings.map fun (ident, _) => (ident, fun _ => .NeutLocal (some ident) level)
+      let neutBindings : Array (Ident × (Unit → BackendSemantics)) := bindings.map fun (ident, _) => (ident, fun _ => .NeutLocal (some ident) level)
       let env' := bindLocal (env.withSemEnv captured) (.Group neutBindings)
       let quotedBindings := bindings.map fun (ident, value) => (ident, quote env ctx' (eval env' value))
       let semBody := ctxs.foldl (fun s c => applySemBranchContext env' c s) (eval env' body)
@@ -928,7 +933,7 @@ partial def quote (env : Env) (ctx : Ctx) (sem : BackendSemantics) : BackendExpr
   | .NeutPrimUndefined => buildDefault ctx .PrimUndefined
   | _ => default
 
-def optimize (traceSteps : Bool) (ctx : Ctx) (env : Env) (_ : Qualified PSIdent) (_ : Int) (original : BackendExpr) : Array BackendExpr × BackendExpr :=
+def optimize (traceSteps : Bool) (ctx : Ctx) (env : Env) (_ : Qualified Ident) (_ : Int) (original : BackendExpr) : Array BackendExpr × BackendExpr :=
   let quoted := quote env ctx (eval env original)
   (if traceSteps then #[original, quoted] else #[], quoted)
 
