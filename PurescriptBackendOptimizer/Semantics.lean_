@@ -932,7 +932,7 @@ def optimize (traceSteps : Bool) (ctx : Ctx) (env : Env) (_ : Qualified PSIdent)
   let quoted := quote env ctx (eval env original)
   (if traceSteps then #[original, quoted] else #[], quoted)
 
-partial def foldBackendExpr {α : Type} [Inhabited α] (foldSyntax : BackendSyntax α → α) (foldRewrite : BackendRewrite → α → α) (expr : BackendExpr) : α :=
+partial def foldBackendExpr [Inhabited α] (foldSyntax : BackendSyntax α → α) (foldRewrite : BackendRewrite → α → α) (expr : BackendExpr) : α :=
   let go := foldBackendExpr foldSyntax foldRewrite
   match expr with
   | .ExprSyntax _ syn => foldSyntax (syn.map go)

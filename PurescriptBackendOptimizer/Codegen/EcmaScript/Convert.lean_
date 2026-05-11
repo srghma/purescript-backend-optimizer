@@ -25,7 +25,7 @@ open PurescriptBackendOptimizer.CoreFn
 open PurescriptBackendOptimizer.Semantics
 open PurescriptBackendOptimizer.Syntax
 
-variable {α : Type}
+variable
 
 structure CodegenOptions where
   intTags : Bool := false

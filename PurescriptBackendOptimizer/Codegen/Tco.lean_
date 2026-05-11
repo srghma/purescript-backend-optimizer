@@ -160,7 +160,7 @@ def isUniformTailCall (analysis : TcoAnalysis) (ref : TcoRef) (arity : Int) : Op
   | [n] => some (n == arity && usage.total == numTailCalls)
   | _ => none
 
-def syntacticArity {α : Type} : BackendSyntax α → Option Int
+def syntacticArity : BackendSyntax α → Option Int
   | .Abs args _ => some (Int.ofNat args.size)
   | .UncurriedAbs args _ => some (Int.ofNat args.size)
   | _ => none

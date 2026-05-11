@@ -13,9 +13,6 @@ open PurescriptBackendOptimizer.CoreFn
 open Lean (Json FromJson fromJson?)
 open NonEmpty.String
 
--- deriving instance Lean.FromJson for PurescriptLanguageCstParser.Types.Ident
--- deriving instance Lean.FromJson for PurescriptLanguageCstParser.Types.ModuleName
-
 def decodeSourcePos (j : Json) : Except String SourcePos := do
   let arr ← j.getArr?
   if arr.size == 2 then
@@ -83,7 +80,7 @@ def decodeStringLiteral (j : Json) : Except String String :=
       str := str.push (Char.ofNat cp)
     pure str
 
-def decodeCoreProp {α : Type} (decA : Json → Except String α) (j : Json) : Except String (CoreProp α) := do
+def decodeCoreProp (decA : Json → Except String α) (j : Json) : Except String (CoreProp α) := do
   let arr ← j.getArr?
   if arr.size == 2 then
     let key ← arr[0]!.getStr?
@@ -92,7 +89,7 @@ def decodeCoreProp {α : Type} (decA : Json → Except String α) (j : Json) : E
   else
     throw "TypeMismatch Tuple for CoreProp"
 
-def decodeLiteral {α : Type} (decA : Json → Except String α) (j : Json) : Except String (Literal α) := do
+def decodeLiteral (decA : Json → Except String α) (j : Json) : Except String (Literal α) := do
   let typ ← j.getObjValAs? String "literalType"
   match typ with
   | "IntLiteral" =>
@@ -124,7 +121,7 @@ def decodeLiteral {α : Type} (decA : Json → Except String α) (j : Json) : Ex
   | _ => throw s!"TypeMismatch Literal: {typ}"
 
 mutual
-  partial def decodeBinder {a : Type} (decAnn : Json → Except String a) (j : Json) : Except String (Binder a) := do
+  partial def decodeBinder (decAnn : Json → Except String a) (j : Json) : Except String (Binder a) := do
     let ann ← decAnn (← j.getObjVal? "annotation")
     let typ ← j.getObjValAs? String "binderType"
     match typ with
@@ -146,7 +143,7 @@ mutual
       pure <| .BinderNamed ann ident binder
     | _ => throw s!"TypeMismatch Binder: {typ}"
 
-  partial def decodeExpr {a : Type} (decAnn : Json → Except String a) (j : Json) : Except String (Expr a) := do
+  partial def decodeExpr (decAnn : Json → Except String a) (j : Json) : Except String (Expr a) := do
     let ann ← decAnn (← j.getObjVal? "annotation")
     let typ ← j.getObjValAs? String "type"
     match typ with
@@ -187,7 +184,7 @@ mutual
       pure <| .ExprLet ann bs e
     | _ => throw s!"TypeMismatch Expr: {typ}"
 
-  partial def decodeCaseAlternative {a : Type} (decAnn : Json → Except String a) (j : Json) : Except String (CaseAlternative a) := do
+  partial def decodeCaseAlternative (decAnn : Json → Except String a) (j : Json) : Except String (CaseAlternative a) := do
     let binders ← (← j.getObjValAs? (Array Json) "binders").mapM (decodeBinder decAnn)
     let isGuarded ← j.getObjValAs? Bool "isGuarded"
     if isGuarded then
@@ -197,12 +194,12 @@ mutual
       let e ← decodeExpr decAnn (← j.getObjVal? "expression")
       pure <| .mk binders (.Unconditional e)
 
-  partial def decodeGuard {a : Type} (decAnn : Json → Except String a) (j : Json) : Except String (Guard a) := do
+  partial def decodeGuard (decAnn : Json → Except String a) (j : Json) : Except String (Guard a) := do
     let guard ← decodeExpr decAnn (← j.getObjVal? "guard")
     let expr ← decodeExpr decAnn (← j.getObjVal? "expression")
     pure <| .mk guard expr
 
-  partial def decodeBind {a : Type} (decAnn : Json → Except String a) (j : Json) : Except String (Bind a) := do
+  partial def decodeBind (decAnn : Json → Except String a) (j : Json) : Except String (Bind a) := do
     let typ ← j.getObjValAs? String "bindType"
     match typ with
     | "NonRec" =>
@@ -213,7 +210,7 @@ mutual
       pure <| .Rec binds
     | _ => throw s!"TypeMismatch Bind: {typ}"
 
-  partial def decodeBinding {a : Type} (decAnn : Json → Except String a) (j : Json) : Except String (Binding a) := do
+  partial def decodeBinding (decAnn : Json → Except String a) (j : Json) : Except String (Binding a) := do
     let ann ← decAnn (← j.getObjVal? "annotation")
     let ident : Ident ← fromJson? (← j.getObjVal? "identifier")
     let expr ← decodeExpr decAnn (← j.getObjVal? "expression")
@@ -221,7 +218,7 @@ mutual
 
 end
 
-def decodeImport {a : Type} (decAnn : Json → Except String a) (j : Json) : Except String (Import a) := do
+def decodeImport (decAnn : Json → Except String a) (j : Json) : Except String (Import a) := do
   let ann ← decAnn (← j.getObjVal? "annotation")
   let moduleName : ModuleName ← fromJson? (← j.getObjVal? "moduleName")
   pure { ann, moduleName }
@@ -244,7 +241,7 @@ def decodeReExports (j : Json) : Except String (Array ReExport) := do
       res := res.push { moduleName := moduleName, ident := ident }
   pure res
 
-def decodeModule' {a : Type} (decAnn : String → Json → Except String a) (j : Json) : Except String (Module a) := do
+def decodeModule' (decAnn : String → Json → Except String a) (j : Json) : Except String (Module a) := do
   let name : ModuleName ← fromJson? (← j.getObjVal? "moduleName")
   let path ← j.getObjValAs? String "modulePath"
   let span ← decodeSourceSpan path (← j.getObjVal? "sourceSpan")
