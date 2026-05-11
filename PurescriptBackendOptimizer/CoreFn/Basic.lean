@@ -22,11 +22,11 @@ deriving BEq, Ord, Hashable, Repr
 
 namespace Qualified
 
-@[always_inline, simp] def map (f : α → β) (q : Qualified α) : Qualified β :=
-  { q with value := f q.value }
-
 @[inline_if_reduce, simp] def mapM [Monad m] (f : α → m β) (q : Qualified α) : m (Qualified β) :=
   Qualified.mk q.moduleName <$> f q.value
+
+@[always_inline, simp] def map (f : α → β) (q : Qualified α) : Qualified β :=
+  Id.run (q.mapM (pure ∘ f))
 
 @[simp] theorem id_map (q : Qualified α) : (q.map id) = q := rfl
 
@@ -88,11 +88,11 @@ deriving BEq, Hashable, Repr
 
 namespace CoreProp
 
-@[always_inline, simp] def map (f : α → β) (p : CoreProp α) : CoreProp β :=
-  { p with value := f p.value }
-
 @[inline_if_reduce, simp] def mapM [Monad m] (f : α → m β) (p : CoreProp α) : m (CoreProp β) :=
   CoreProp.mk p.key <$> f p.value
+
+@[always_inline, simp] def map (f : α → β) (p : CoreProp α) : CoreProp β :=
+  Id.run (p.mapM (pure ∘ f))
 
 @[simp] theorem id_map (p : CoreProp α) : (p.map id) = p := rfl
 
@@ -965,11 +965,11 @@ deriving BEq, Hashable, Repr
 
 namespace Import
 
-@[always_inline, simp] def map (f : α → β) (i : Import α) : Import β :=
-  { i with ann := f i.ann }
-
 @[inline_if_reduce, simp] def mapM [Monad m] (f : α → m β) (i : Import α) : m (Import β) :=
   Import.mk <$> f i.ann <*> pure i.moduleName
+
+@[always_inline, simp] def map (f : α → β) (i : Import α) : Import β :=
+  Id.run (i.mapM (pure ∘ f))
 
 @[simp] theorem id_map (i : Import α) : (i.map id) = i := rfl
 

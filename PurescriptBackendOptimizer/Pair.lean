@@ -7,11 +7,11 @@ deriving BEq, Hashable, Repr
 
 namespace Pair
 
-def map (f : α → β) (p : Pair α) : Pair β :=
-  ⟨f p.fst, f p.snd⟩
-
 def mapM [Monad m] (f : α → m β) (p : Pair α) : m (Pair β) :=
   Pair.mk <$> f p.fst <*> f p.snd
+
+def map (f : α → β) (p : Pair α) : Pair β :=
+  Id.run (p.mapM (fun a => pure (f a)))
 
 def foldMap (op : ω → ω → ω) (f : α → ω) (p : Pair α) : ω :=
   op (f p.fst) (f p.snd)

@@ -82,13 +82,12 @@ deriving BEq, Repr
 
 namespace BackendOperator
 
-def map (f : α → β) : BackendOperator α → BackendOperator β
-  | .Op1 op val => .Op1 op (f val)
-  | .Op2 op left right => .Op2 op (f left) (f right)
-
 def mapM [Monad m] (f : α → m β) : BackendOperator α → m (BackendOperator β)
   | .Op1 op val => .Op1 op <$> f val
   | .Op2 op left right => .Op2 op <$> f left <*> f right
+
+def map (f : α → β) (op : BackendOperator α) : BackendOperator β :=
+  Id.run (op.mapM (fun a => pure (f a)))
 
 def foldMap (op : ω → ω → ω) (f : α → ω) : BackendOperator α → ω
   | .Op1 _ val => f val
@@ -115,15 +114,13 @@ deriving BEq, Repr
 
 namespace BackendEffect
 
-def map (f : α → β) : BackendEffect α → BackendEffect β
-  | .EffectRefNew val => .EffectRefNew (f val)
-  | .EffectRefRead ref => .EffectRefRead (f ref)
-  | .EffectRefWrite ref val => .EffectRefWrite (f ref) (f val)
-
 def mapM [Monad m] (f : α → m β) : BackendEffect α → m (BackendEffect β)
   | .EffectRefNew val => .EffectRefNew <$> f val
   | .EffectRefRead ref => .EffectRefRead <$> f ref
   | .EffectRefWrite ref val => .EffectRefWrite <$> f ref <*> f val
+
+def map (f : α → β) (effect : BackendEffect α) : BackendEffect β :=
+  Id.run (effect.mapM (fun a => pure (f a)))
 
 def foldMap (op : ω → ω → ω) (f : α → ω) : BackendEffect α → ω
   | .EffectRefNew val => f val
@@ -152,11 +149,11 @@ deriving BEq, Repr
 
 namespace BackendProp
 
-def map (f : α → β) (p : BackendProp α) : BackendProp β :=
-  { p with value := f p.value }
-
 def mapM [Monad m] (f : α → m β) (p : BackendProp α) : m (BackendProp β) :=
   BackendProp.mk p.key <$> f p.value
+
+def map (f : α → β) (p : BackendProp α) : BackendProp β :=
+  Id.run (p.mapM (fun a => pure (f a)))
 
 end BackendProp
 
