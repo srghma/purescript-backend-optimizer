@@ -2,7 +2,7 @@ module
 import PurescriptBackendOptimizer.Codegen.EcmaScript.Convert
 import PurescriptBackendOptimizer.Codegen.EcmaScript.Syntax
 import PurescriptBackendOptimizer.Codegen.Tco
-import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.CoreFn.Basic
 import PurescriptBackendOptimizer.Syntax
 import Std.Data.TreeMap
 

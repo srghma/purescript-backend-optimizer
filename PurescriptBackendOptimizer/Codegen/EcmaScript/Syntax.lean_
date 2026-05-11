@@ -1,6 +1,6 @@
 module
 import PurescriptBackendOptimizer.Codegen.EcmaScript.Common
-import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.CoreFn.Basic
 import Lean.Data.Format
 import Std.Data.HashSet
 

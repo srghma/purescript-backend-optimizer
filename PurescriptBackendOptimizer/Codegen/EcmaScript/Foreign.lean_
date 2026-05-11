@@ -1,5 +1,5 @@
 module
-import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.CoreFn.Basic
 import PurescriptBackendOptimizer.Semantics
 import PurescriptBackendOptimizer.Semantics.Foreign
 import PurescriptBackendOptimizer.Syntax

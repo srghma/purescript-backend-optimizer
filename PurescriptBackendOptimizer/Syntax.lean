@@ -1,9 +1,15 @@
 module
-import PurescriptBackendOptimizer.CoreFn
+public import PurescriptBackendOptimizer.CoreFn.Basic
+public import PurescriptLanguageCstParser.Types.PType.FromToJson
+public import NonEmpty.String
+import Std.Data.TreeMap
+import Std.Data.TreeSet
 
 namespace PurescriptBackendOptimizer.Syntax
 
+open PurescriptLanguageCstParser.Types (Ident ModuleName SourcePos)
 open PurescriptBackendOptimizer.CoreFn
+open NonEmpty.String
 
 structure Level where
   value : Int

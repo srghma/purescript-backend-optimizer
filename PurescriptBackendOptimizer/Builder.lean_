@@ -1,7 +1,7 @@
 module
 import PurescriptBackendOptimizer.Analysis
 import PurescriptBackendOptimizer.Convert
-import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.CoreFn.Basic
 import PurescriptBackendOptimizer.Directives
 import PurescriptBackendOptimizer.Semantics
 import Std.Data.HashSet

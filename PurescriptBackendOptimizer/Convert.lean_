@@ -1,6 +1,6 @@
 module
 import PurescriptBackendOptimizer.Analysis
-import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.CoreFn.Basic
 import PurescriptBackendOptimizer.Directives
 import PurescriptBackendOptimizer.Semantics
 import PurescriptBackendOptimizer.Syntax

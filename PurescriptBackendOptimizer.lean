@@ -1,6 +1,8 @@
 module
 prelude
 public import PurescriptBackendOptimizer.CoreFn.Basic
+public import PurescriptBackendOptimizer.CoreFn.Json
+public import PurescriptBackendOptimizer.CoreFn.Sort
 -- import PurescriptBackendOptimizer.Utils
 -- import PurescriptBackendOptimizer.CoreFn.Json
 -- import PurescriptBackendOptimizer.CoreFn.Sort

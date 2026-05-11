@@ -5,7 +5,7 @@ import PurescriptBackendOptimizer.Codegen.EcmaScript.Common
 import PurescriptBackendOptimizer.Codegen.EcmaScript.Syntax
 import PurescriptBackendOptimizer.Codegen.Tco
 import PurescriptBackendOptimizer.Convert
-import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.CoreFn.Basic
 import PurescriptBackendOptimizer.Semantics
 import PurescriptBackendOptimizer.Syntax
 import Std.Data.TreeMap
@@ -409,7 +409,7 @@ mutual
         | .CtorSaturated _ ct name tag vals =>
             codegenCtor env.options env.currentModule env.currentModule ct name tag (vals.map (fun v => codegenExpr inliner env v.snd))
         | .CtorDef ct name tag fields =>
-            codegenCtorForType env.options name 
+            codegenCtorForType env.options name
               { constructors := (Std.TreeMap.empty : Std.TreeMap Ident CtorMeta).insert tag { fields := fields, tag := 0 }
               , size := if ct == .SumType then 2 else 1
               }

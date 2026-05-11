@@ -4,7 +4,7 @@ import PurescriptBackendOptimizer.Codegen.EcmaScript.Convert
 import PurescriptBackendOptimizer.Codegen.EcmaScript.Inline
 import PurescriptBackendOptimizer.Codegen.EcmaScript.Syntax
 import PurescriptBackendOptimizer.Convert
-import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.CoreFn.Basic
 import PurescriptBackendOptimizer.Semantics
 
 namespace PurescriptBackendOptimizer.Codegen.EcmaScript
@@ -74,7 +74,7 @@ def codegenModule (options : Convert.CodegenOptions)
       []
     else
       (mod.comments.toList.map esComment) ++ [""]
-  
+
   let env0 : CodegenEnv :=
     { names := ∅
     , currentModule := mod.name
@@ -86,7 +86,7 @@ def codegenModule (options : Convert.CodegenOptions)
   let (allExprs, _) := mod.bindings.foldl (init := (#[], env0)) fun (exprsAcc, env) group =>
     let (newExprs, env') := codegenTopLevelBindingGroup esInliner env group
     (exprsAcc ++ newExprs, env')
-  
+
   let dataTypeLines :=
     mod.dataTypes.foldl (init := []) fun acc properName datatypeMeta =>
       acc ++ [printStatement defaultPrintOptions (codegenCtorForType options properName datatypeMeta)]
@@ -94,7 +94,7 @@ def codegenModule (options : Convert.CodegenOptions)
   let importLines :=
     mod.imports.toList.map fun mn =>
       printModuleStatement defaultPrintOptions (.EsImportAllAs (ToEsIdent.toEsIdent mn) (esModulePath mn))
-  
+
   let foreignImportLines :=
     if mod.foreign.isEmpty then
       []
@@ -111,19 +111,19 @@ def codegenModule (options : Convert.CodegenOptions)
     allExprs.map (fun es => stripSelfModuleQualifier mod.name <| printStatement defaultPrintOptions es) |>.toList
 
   let exportIdents : Array EsIdent := sortEsIdents (mod.exports.toArray.map ToEsIdent.toEsIdent)
-  
+
   let exportLines :=
     if exportIdents.isEmpty then
       []
     else
       [printModuleStatement defaultPrintOptions (.EsExport exportIdents none)]
-  
+
   let foreignExportLines :=
     if mod.foreign.isEmpty then
       []
     else
       [printModuleStatement defaultPrintOptions (.EsExportAllFrom (esForeignModulePath mod.name))]
-  
+
   String.intercalate "\n" (commentLines ++ runtimeImportLines ++ importLines ++ foreignImportLines ++ dataTypeLines ++ bindingLines ++ exportLines ++ foreignExportLines ++ [""])
 
 end Codegen.EcmaScript

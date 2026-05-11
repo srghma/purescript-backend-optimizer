@@ -1,7 +1,7 @@
 module
 import Lean.Data.Json
 import PurescriptBackendOptimizer.Builder
-import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.CoreFn.Basic
 import PurescriptBackendOptimizer.CoreFn.Json
 import PurescriptBackendOptimizer.CoreFn.Sort
 import PurescriptBackendOptimizer.Directives

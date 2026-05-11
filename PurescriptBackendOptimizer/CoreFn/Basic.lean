@@ -131,7 +131,7 @@ deriving BEq, Hashable, Repr
 
 namespace Literal
 
-@[simp] def map {α β : Type} (f : α → β) : Literal α → Literal β
+@[simp, inline_if_reduce] def map {α β : Type} (f : α → β) : Literal α → Literal β
   | .LitInt value => .LitInt value
   | .LitNumber value => .LitNumber value
   | .LitString value => .LitString value

@@ -1,7 +1,7 @@
 module
 import Init.Data.Format.Basic
 import PurescriptBackendOptimizer.Convert
-import PurescriptBackendOptimizer.CoreFn
+import PurescriptBackendOptimizer.CoreFn.Basic
 import PurescriptBackendOptimizer.Semantics
 
 namespace PurescriptBackendOptimizer.Tracer.Printer
