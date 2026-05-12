@@ -5,9 +5,8 @@ import PurescriptBackendOptimizer.Directives
 import PurescriptBackendOptimizer.Semantics
 import PurescriptBackendOptimizer.Syntax
 import Std.Data.HashSet
-import Std.Data.TreeMap
-public import Std.Data.TreeMap
-public import Std.Data.TreeSet
+public import Batteries.Data.HashMap
+public import Std.Data.HashSet
 
 namespace PurescriptBackendOptimizer.Convert
 
@@ -31,29 +30,29 @@ structure BackendBindingGroup where
 structure BackendModule where
   name : ModuleName
   comments : Array Comment
-  imports : Std.TreeSet ModuleName
-  dataTypes : Std.TreeMap ProperName DataTypeMeta
+  imports : Std.HashSet ModuleName
+  dataTypes : Std.HashMap ProperName DataTypeMeta
   bindings : Array BackendBindingGroup
-  exports : Std.TreeSet Ident
-  reExports : Std.TreeSet ReExport
-  «foreign» : Std.TreeSet Ident
-  implementations : Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl)
+  exports : Std.HashSet Ident
+  reExports : Std.HashSet ReExport
+  «foreign» : Std.HashSet Ident
+  implementations : Std.HashMap (Qualified Ident) (BackendAnalysis × ExternImpl)
   directives : InlineDirectiveMap
 
 structure ConvertEnv where
   analyzeCustom : Ctx → BackendSyntax BackendExpr → Option BackendAnalysis
   currentLevel : Nat
   currentModule : ModuleName
-  dataTypes : Std.TreeMap ProperName DataTypeMeta
-  toLevel : Std.TreeMap Ident Level
-  implementations : Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl)
-  moduleImplementations : Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl)
+  dataTypes : Std.HashMap ProperName DataTypeMeta
+  toLevel : Std.HashMap Ident Level
+  implementations : Std.HashMap (Qualified Ident) (BackendAnalysis × ExternImpl)
+  moduleImplementations : Std.HashMap (Qualified Ident) (BackendAnalysis × ExternImpl)
   optimizationSteps : OptimizationSteps
   directives : InlineDirectiveMap
-  foreignSemantics : Std.TreeMap (Qualified Ident) ForeignEval
+  foreignSemantics : Std.HashMap (Qualified Ident) ForeignEval
   rewriteLimit : Nat
-  traceIdents : Std.TreeSet (Qualified Ident)
-  traceModules : Std.TreeSet ModuleName
+  traceIdents : Std.HashSet (Qualified Ident)
+  traceModules : Std.HashSet ModuleName
   failOnBinding : Option (ModuleName × String)
   failOnPhase : Option (ModuleName × String)
 
@@ -70,13 +69,13 @@ private def checkPhaseProbe (env : ConvertEnv) (phase : String) : Unit :=
   | none => ()
 
 structure TopLevelExt where
-  dataTypes : Std.TreeMap ProperName DataTypeMeta
+  dataTypes : Std.HashMap ProperName DataTypeMeta
   directives : InlineDirectiveMap
 
 private def mkExpr (syn : BackendSyntax BackendExpr) : BackendExpr :=
   .ExprSyntax default syn
 
-private def inferCtorType (dataTypes : Std.TreeMap ProperName DataTypeMeta) (typeName : ProperName) : ConstructorType :=
+private def inferCtorType (dataTypes : Std.HashMap ProperName DataTypeMeta) (typeName : ProperName) : ConstructorType :=
   match dataTypes.get? typeName with
   | some dt =>
       if dt.constructors.size <= 1 then .ProductType else .SumType
@@ -96,14 +95,14 @@ def extractConstructors (decls : Array (Bind Ann)) : Array (ProperName × (Ident
     | _ => acc
   ) #[]
 
-def buildDataTypes (ctors : Array (ProperName × (Ident × Array String))) : Std.TreeMap ProperName DataTypeMeta :=
+def buildDataTypes (ctors : Array (ProperName × (Ident × Array String))) : Std.HashMap ProperName DataTypeMeta :=
   ctors.foldl (fun acc (typeName, (ctor, fields)) =>
     match acc.get? typeName with
     | some existing =>
         let newCtors := existing.constructors.insert ctor { fields, tag := existing.constructors.size }
         acc.insert typeName { constructors := newCtors, size := existing.size }
     | none =>
-        let constructors : Std.TreeMap Ident CtorMeta := (∅ : Std.TreeMap Ident CtorMeta).insert ctor { fields, tag := 0 }
+        let constructors : Std.HashMap Ident CtorMeta := (∅ : Std.HashMap Ident CtorMeta).insert ctor { fields, tag := 0 }
         acc.insert typeName { constructors, size := 1 }
   ) ∅
 
@@ -126,12 +125,12 @@ private def withLocal (env : ConvertEnv) (ident : Ident) : Level × ConvertEnv :
   (level, { env with currentLevel := env.currentLevel + 1, toLevel := env.toLevel.insert ident level })
 
 private def freshCaseIdent (env : ConvertEnv) : Ident :=
-  { name := s!"$case{env.currentLevel}" }
+  nes!"$case" ++ env.currentLevel.toString
 
-private partial def collectExprDeps (bound : Std.TreeSet Level) : BackendExpr → Std.TreeSet (Qualified Ident)
+private partial def collectExprDeps (bound : Std.HashSet Level) : BackendExpr → Std.HashSet (Qualified Ident)
   | .ExprSyntax _ syn =>
       match syn with
-      | .Var qual => Std.TreeSet.empty.insert qual
+      | .Var qual => (∅ : Std.HashSet (Qualified Ident)).insert qual
       | .Local _ level =>
           if bound.contains level then ∅ else ∅
       | .Lit lit =>
@@ -142,37 +141,37 @@ private partial def collectExprDeps (bound : Std.TreeSet Level) : BackendExpr �
       | .App abstraction arguments
       | .UncurriedApp abstraction arguments
       | .UncurriedEffectApp abstraction arguments =>
-          arguments.foldl
+          arguments.toArr.foldl
             (fun acc arg => acc.union (collectExprDeps bound arg))
             (collectExprDeps bound abstraction)
       | .Abs arguments body
       | .UncurriedAbs arguments body
       | .UncurriedEffectAbs arguments body =>
-          let bound' := arguments.foldl (fun acc ref => acc.insert ref.level) bound
+          let bound' := arguments.toArr.foldl (fun acc ref => acc.insert ref.level) bound
           collectExprDeps bound' body
       | .Accessor expression _ => collectExprDeps bound expression
       | .Update expression updates =>
           updates.foldl
-            (fun acc prop => Std.TreeSet.union acc (collectExprDeps bound prop.value))
+            (fun acc prop => Std.HashSet.union acc (collectExprDeps bound prop.value))
             (collectExprDeps bound expression)
       | .CtorSaturated name _ _ _ fields =>
           fields.foldl
-            (fun acc (_, value) => Std.TreeSet.union acc (collectExprDeps bound value))
-            (Std.TreeSet.empty.insert name)
+            (fun acc (_, value) => Std.HashSet.union acc (collectExprDeps bound value))
+            (∅.insert name : Std.HashSet (Qualified Ident))
       | .CtorDef _ _ _ _ => ∅
       | .Let _ level value body
       | .EffectBind _ level value body =>
           let bound' := bound.insert level
-          Std.TreeSet.union (collectExprDeps bound value) (collectExprDeps bound' body)
+          Std.HashSet.union (collectExprDeps bound value) (collectExprDeps bound' body)
       | .LetRec level bindings body =>
           let bound' := bound.insert level
-          let bindingDeps := bindings.foldl (fun acc (_, value) => Std.TreeSet.union acc (collectExprDeps bound' value)) ∅
-          Std.TreeSet.union bindingDeps (collectExprDeps bound' body)
+          let bindingDeps := bindings.foldl (fun acc (_, value) => Std.HashSet.union acc (collectExprDeps bound' value)) ∅
+          Std.HashSet.union bindingDeps (collectExprDeps bound' body)
       | .EffectPure value
       | .EffectDefer value => collectExprDeps bound value
       | .Branch branches default =>
           branches.foldl
-            (fun acc branch => Std.TreeSet.union (Std.TreeSet.union acc (collectExprDeps bound branch.fst)) (collectExprDeps bound branch.snd))
+            (fun acc branch => Std.HashSet.union (Std.HashSet.union acc (collectExprDeps bound branch.fst)) (collectExprDeps bound branch.snd))
             (collectExprDeps bound default)
       | .PrimOp op =>
           match op with
@@ -182,37 +181,37 @@ private partial def collectExprDeps (bound : Std.TreeSet Level) : BackendExpr �
           match effect with
           | .EffectRefNew value => collectExprDeps bound value
           | .EffectRefRead ref => collectExprDeps bound ref
-          | .EffectRefWrite ref value => Std.TreeSet.union (collectExprDeps bound ref) (collectExprDeps bound value)
+          | .EffectRefWrite ref value => Std.HashSet.union (collectExprDeps bound ref) (collectExprDeps bound value)
       | .PrimUndefined
       | .Fail _ => ∅
   | .ExprRewrite _ rw =>
       match rw with
       | .RewriteInline _ level value body =>
-          Std.TreeSet.union (collectExprDeps bound value) (collectExprDeps (bound.insert level) body)
+          Std.HashSet.union (collectExprDeps bound value) (collectExprDeps (bound.insert level) body)
       | .RewriteUncurry _ level args value body =>
           let bound' := args.foldl (fun acc (_, argLevel) => acc.insert argLevel) (bound.insert level)
-          Std.TreeSet.union (collectExprDeps bound' value) (collectExprDeps bound' body)
-      | .RewriteStop qual => Std.TreeSet.empty.insert qual
+          Std.HashSet.union (collectExprDeps bound' value) (collectExprDeps bound' body)
+      | .RewriteStop qual => Std.HashSet.empty.insert qual
       | .RewriteUnpackOp _ level op body =>
           let bound' := bound.insert level
           let opDeps :=
             match op with
-            | .UnpackRecord props => props.foldl (fun acc prop => Std.TreeSet.union acc (collectExprDeps bound prop.value)) ∅
+            | .UnpackRecord props => props.foldl (fun acc prop => Std.HashSet.union acc (collectExprDeps bound prop.value)) ∅
             | .UnpackUpdate expression updates =>
                 updates.foldl
-                  (fun acc prop => Std.TreeSet.union acc (collectExprDeps bound prop.value))
+                  (fun acc prop => Std.HashSet.union acc (collectExprDeps bound prop.value))
                   (collectExprDeps bound expression)
-            | .UnpackArray elements => elements.foldl (fun acc elem => Std.TreeSet.union acc (collectExprDeps bound elem)) ∅
+            | .UnpackArray elements => elements.foldl (fun acc elem => Std.HashSet.union acc (collectExprDeps bound elem)) ∅
             | .UnpackData name _ _ _ fields =>
-                fields.foldl (fun acc (_, value) => Std.TreeSet.union acc (collectExprDeps bound value)) (Std.TreeSet.empty.insert name)
-          Std.TreeSet.union opDeps (collectExprDeps bound' body)
+                fields.foldl (fun acc (_, value) => Std.HashSet.union acc (collectExprDeps bound value)) (Std.HashSet.empty.insert name)
+          Std.HashSet.union opDeps (collectExprDeps bound' body)
       | .RewriteDistBranchesLet _ level branches value body =>
           let bound' := bound.insert level
           let branchDeps :=
             branches.foldl
-              (fun acc branch => Std.TreeSet.union (Std.TreeSet.union acc (collectExprDeps bound branch.fst)) (collectExprDeps bound branch.snd))
+              (fun acc branch => Std.HashSet.union (Std.HashSet.union acc (collectExprDeps bound branch.fst)) (collectExprDeps bound branch.snd))
               (collectExprDeps bound value)
-          Std.TreeSet.union branchDeps (collectExprDeps bound' body)
+          Std.HashSet.union branchDeps (collectExprDeps bound' body)
       | .RewriteDistBranchesOp branches default op =>
           let branchDeps :=
             branches.foldl
@@ -436,9 +435,9 @@ private partial def toBackendBinding (env : ConvertEnv) : Binding Ann → Ident 
   | .mk _ ident expr => (ident, (freeze (toBackendExpr env expr)).2)
 
 def inferTransitiveDirective (directives : InlineDirectiveMap) (impl : ExternImpl) :
-    Option (Std.TreeMap InlineAccessor InlineDirective) :=
-  let emptyDirs : Std.TreeMap InlineAccessor InlineDirective := ∅
-  let fromImpl : Option (Std.TreeMap InlineAccessor InlineDirective) :=
+    Option (Std.HashMap InlineAccessor InlineDirective) :=
+  let emptyDirs : Std.HashMap InlineAccessor InlineDirective := ∅
+  let fromImpl : Option (Std.HashMap InlineAccessor InlineDirective) :=
     match impl with
     | .ExternExpr _ (.ExprSyntax _ (.App (.ExprSyntax _ (.Var qual)) args)) =>
         match directives.get? (.EvalExtern qual) with
@@ -461,8 +460,8 @@ def inferTransitiveDirective (directives : InlineDirectiveMap) (impl : ExternImp
     | _ => none
   fromImpl
 
-def exprImports (currentModule : ModuleName) (expr : BackendExpr) : Std.TreeSet ModuleName :=
-  (collectExprDeps ∅ expr).foldl (fun acc dep =>
+def exprImports (currentModule : ModuleName) (expr : BackendExpr) : Std.HashSet ModuleName :=
+  (collectExprDeps ∅ expr).fold (fun acc dep =>
     match dep.moduleName with
     | some mn =>
         if mn == currentModule || isPrimModule mn then acc else acc.insert mn
@@ -516,7 +515,7 @@ def toBackendBindingGroup (env : ConvertEnv) : Bind Ann → BackendBindingGroup
           { recursive := false, bindings := #[(ident, (freeze converted).2)] }
 
 def optimizeTopLevelBinding (env : ConvertEnv)
-    (implementations : Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl))
+    (implementations : Std.HashMap (Qualified Ident) (BackendAnalysis × ExternImpl))
     (binding : Ident × NeutralExpr) :
     (Ident × NeutralExpr) × (Qualified Ident) × (BackendAnalysis × ExternImpl) × OptimizationSteps :=
   let (ident, expr) := binding
@@ -540,11 +539,11 @@ def optimizeTopLevelBinding (env : ConvertEnv)
     }
   let traceSteps := env.traceIdents.contains qual
   let skipOptimize :=
-    (env.currentModule.name == "Data.Lens.Traversal" && ident.name == "iforOf") ||
-    env.currentModule.name == "Data.Semigroup.Foldable" ||
-    env.currentModule.name == "Data.String.NonEmpty.Internal" ||
-    env.currentModule.name == "Data.String.NonEmpty.CodeUnits" ||
-    env.currentModule.name == "Data.String.NonEmpty.CodePoints"
+    (env.currentModule.toString == "Data.Lens.Traversal" && ident.toString == "iforOf") ||
+    env.currentModule.toString == "Data.Semigroup.Foldable" ||
+    env.currentModule.toString == "Data.String.NonEmpty.Internal" ||
+    env.currentModule.toString == "Data.String.NonEmpty.CodeUnits" ||
+    env.currentModule.toString == "Data.String.NonEmpty.CodePoints"
   let (steps, optimized) :=
     if skipOptimize then
       (#[], expr)
@@ -583,11 +582,11 @@ def optimizeTopLevelBinding (env : ConvertEnv)
   ((ident, frozenExpr), qual, impl, recordedSteps)
 
 def optimizeModuleBindings (env : ConvertEnv) (groups : Array BackendBindingGroup) :
-    Array BackendBindingGroup × Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl) × OptimizationSteps :=
-  let allowTransitiveDirectives := env.currentModule.name.startsWith "Snapshot."
+    Array BackendBindingGroup × Std.HashMap (Qualified Ident) (BackendAnalysis × ExternImpl) × OptimizationSteps :=
+  let allowTransitiveDirectives := env.currentModule.toString.startsWith "Snapshot."
   let initState :
       Array BackendBindingGroup ×
-      Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl) ×
+      Std.HashMap (Qualified Ident) (BackendAnalysis × ExternImpl) ×
       OptimizationSteps ×
       InlineDirectiveMap :=
     (#[], env.implementations, #[], env.directives)
@@ -612,7 +611,7 @@ def optimizeModuleBindings (env : ConvertEnv) (groups : Array BackendBindingGrou
   (result.1, result.2.1, result.2.2.1)
 
 private def localBindingDeps (modName : ModuleName) (groups : Array BackendBindingGroup) :
-    Std.TreeMap (Qualified Ident) (Std.TreeSet (Qualified Ident)) :=
+    Std.HashMap (Qualified Ident) (Std.HashSet (Qualified Ident)) :=
   groups.foldl (fun acc group =>
     group.bindings.foldl (fun inner (ident, expr) =>
       inner.insert { moduleName := some modName, value := ident } (collectExprDeps ∅ expr)
@@ -620,13 +619,13 @@ private def localBindingDeps (modName : ModuleName) (groups : Array BackendBindi
   ) ∅
 
 private partial def closeNeededBindings (modName : ModuleName)
-    (depMap : Std.TreeMap (Qualified Ident) (Std.TreeSet (Qualified Ident)))
-    (needed : Std.TreeSet (Qualified Ident)) : Std.TreeSet (Qualified Ident) :=
+    (depMap : Std.HashMap (Qualified Ident) (Std.HashSet (Qualified Ident)))
+    (needed : Std.HashSet (Qualified Ident)) : Std.HashSet (Qualified Ident) :=
   let next :=
-    needed.foldl (fun acc qual =>
+    needed.fold (fun acc qual =>
       match depMap.get? qual with
       | some deps =>
-          deps.foldl (fun acc' dep =>
+          deps.fold (fun acc' dep =>
             match dep.moduleName with
             | some mn =>
                 if mn == modName then acc'.insert dep else acc'
@@ -636,10 +635,10 @@ private partial def closeNeededBindings (modName : ModuleName)
 
 def filterUsedBindings (modName : ModuleName) (exports : Array Ident)
     (groups : Array BackendBindingGroup) :
-    Array BackendBindingGroup × Std.TreeSet (Qualified Ident) :=
+    Array BackendBindingGroup × Std.HashSet (Qualified Ident) :=
   let depMap := localBindingDeps modName groups
   let initialNeeded :=
-    exports.foldl (fun acc ident => acc.insert { moduleName := some modName, value := ident }) (∅ : Std.TreeSet (Qualified Ident))
+    exports.foldl (fun acc ident => acc.insert { moduleName := some modName, value := ident }) (∅ : Std.HashSet (Qualified Ident))
   let needed := closeNeededBindings modName depMap initialNeeded
   let keptGroups :=
     groups.foldl (fun acc group =>
@@ -661,16 +660,16 @@ def toBackendModule (mod : Module Ann) (env : ConvertEnv) : OptimizationSteps ×
   let _ := checkPhaseProbe env' "afterRawBindings"
   let (optimizedBindings, allImplementations, optimizationSteps) := optimizeModuleBindings env' rawBindings
   let _ := checkPhaseProbe env' "afterOptimizeBindings"
-  let localExports := mod.exports.foldl (fun acc x => acc.insert x) (∅ : Std.TreeSet Ident)
+  let localExports := mod.exports.foldl (fun acc x => acc.insert x) (∅ : Std.HashSet Ident)
   let (keptBindings, neededLocals) := filterUsedBindings mod.name mod.exports optimizedBindings
   let _ := checkPhaseProbe env' "afterFilterBindings"
   let implementations :=
-    allImplementations.foldl (fun acc qual impl =>
+    allImplementations.fold (fun acc qual impl =>
       if neededLocals.contains qual then acc.insert qual impl else acc
-    ) (∅ : Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl))
+    ) (∅ : Std.HashMap (Qualified Ident) (BackendAnalysis × ExternImpl))
   let usedImports :=
     keptBindings.foldl (fun acc group =>
-      group.bindings.foldl (fun inner (_, expr) => inner.union (exprImports mod.name (NeutralExpr.toExpr expr))) acc
+      group.bindings.foldl (fun inner (_, expr) => inner.union (exprImports mod.name expr)) acc
     ) ∅
   ( optimizationSteps,
     { name := mod.name

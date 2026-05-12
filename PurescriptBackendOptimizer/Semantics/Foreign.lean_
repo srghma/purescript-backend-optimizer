@@ -2,7 +2,7 @@ module
 import PurescriptBackendOptimizer.CoreFn.Basic
 import PurescriptBackendOptimizer.Semantics
 import PurescriptBackendOptimizer.Syntax
-import Std.Data.TreeMap
+import Std.Data.HashMap
 
 namespace PurescriptBackendOptimizer.Semantics.Foreign
 
@@ -460,8 +460,8 @@ private def dataArrayNonEmptyLength : ForeignSemantics :=
 private def dataArrayNonEmptyUnsafeIndex : ForeignSemantics :=
   (qualified "Data.Array.NonEmpty" "unsafeIndex", arrayUnsafeIndex)
 
-def coreForeignSemantics : Std.TreeMap (Qualified Ident) ForeignEval :=
-  (∅ : Std.TreeMap (Qualified Ident) ForeignEval)
+def coreForeignSemantics : Std.HashMap (Qualified Ident) ForeignEval :=
+  (∅ : Std.HashMap (Qualified Ident) ForeignEval)
     |>.insert dataSemiringAdd.1 dataSemiringAdd.2
     |>.insert dataSemiringMul.1 dataSemiringMul.2
     |>.insert dataRingSub.1 dataRingSub.2

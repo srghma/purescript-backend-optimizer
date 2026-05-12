@@ -5,7 +5,7 @@ import PurescriptBackendOptimizer.CoreFn.Basic
 import PurescriptBackendOptimizer.Directives
 import PurescriptBackendOptimizer.Semantics
 import Std.Data.HashSet
-import Std.Data.TreeMap
+import Std.Data.HashMap
 
 namespace PurescriptBackendOptimizer.Builder
 
@@ -17,14 +17,14 @@ open PurescriptBackendOptimizer.Semantics
 open PurescriptBackendOptimizer.Syntax
 
 structure BuildEnv where
-  implementations : Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl)
+  implementations : Std.HashMap (Qualified Ident) (BackendAnalysis × ExternImpl)
   moduleCount : Nat
   moduleIndex : Nat
 
 structure BuildOptions (m : Type → Type) where
   analyzeCustom : Ctx → BackendSyntax BackendExpr → Option BackendAnalysis
   directives : InlineDirectiveMap
-  foreignSemantics : Std.TreeMap (Qualified Ident) ForeignEval
+  foreignSemantics : Std.HashMap (Qualified Ident) ForeignEval
   onPrepareModule : BuildEnv → Module Ann → m (Module Ann)
   onCodegenModule : BuildEnv → Module Ann → BackendModule → OptimizationSteps → m Unit
   onTrace : String → m Unit
@@ -35,7 +35,7 @@ structure BuildOptions (m : Type → Type) where
 
 private structure BuildState where
   directives : InlineDirectiveMap
-  implementations : Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl)
+  implementations : Std.HashMap (Qualified Ident) (BackendAnalysis × ExternImpl)
   moduleIndex : Nat
 
 private def bindingNames : Bind Ann → Array String
@@ -86,7 +86,7 @@ private def buildTracedModule [Monad m]
   let allowTransitiveDirectives := env.currentModule.name.startsWith "Snapshot."
   let initOptState :
       Array BackendBindingGroup ×
-      Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl) ×
+      Std.HashMap (Qualified Ident) (BackendAnalysis × ExternImpl) ×
       OptimizationSteps ×
       InlineDirectiveMap :=
     (#[], env.implementations, #[], env.directives)
@@ -120,7 +120,7 @@ private def buildTracedModule [Monad m]
   let implementations :=
     allImplementations.foldl (fun acc qual impl =>
       if neededLocals.contains qual then acc.insert qual impl else acc
-    ) (∅ : Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl))
+    ) (∅ : Std.HashMap (Qualified Ident) (BackendAnalysis × ExternImpl))
   let usedImports :=
     keptBindings.foldl (fun acc group =>
       group.bindings.foldl (fun inner (_, expr) => Std.HashSet.union inner (exprImports mod.name expr)) acc

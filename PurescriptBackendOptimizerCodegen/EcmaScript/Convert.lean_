@@ -8,8 +8,8 @@ import PurescriptBackendOptimizer.Convert
 import PurescriptBackendOptimizer.CoreFn.Basic
 import PurescriptBackendOptimizer.Semantics
 import PurescriptBackendOptimizer.Syntax
-import Std.Data.TreeMap
-import Std.Data.TreeSet
+import Std.Data.HashMap
+import Std.Data.HashSet
 
 set_option autoImplicit false
 
@@ -53,15 +53,15 @@ structure CodegenName where
 deriving BEq, Ord, Hashable, Repr
 
 structure CodegenEnv where
-  names : Std.TreeMap CodegenRef CodegenName
+  names : Std.HashMap CodegenRef CodegenName
   currentModule : ModuleName
   implementations : ImplMap
-  bound : Std.TreeMap Ident Int
+  bound : Std.HashMap Ident Int
   options : CodegenOptions
 
-def CodegenEnv.withBound (env : CodegenEnv) (bound : Std.TreeMap Ident Int) : CodegenEnv :=
+def CodegenEnv.withBound (env : CodegenEnv) (bound : Std.HashMap Ident Int) : CodegenEnv :=
   { env with bound }
-def CodegenEnv.withNames (env : CodegenEnv) (names : Std.TreeMap CodegenRef CodegenName) : CodegenEnv :=
+def CodegenEnv.withNames (env : CodegenEnv) (names : Std.HashMap CodegenRef CodegenName) : CodegenEnv :=
   { env with names }
 def CodegenEnv.withCurrentModule (env : CodegenEnv) (currentModule : ModuleName) : CodegenEnv :=
   { env with currentModule }
@@ -77,7 +77,7 @@ structure BlockMode where
   «return» : ReturnMode
   tco : Bool
   tcoScope : TcoScope
-  tcoJoins : Std.TreeSet LocalRef
+  tcoJoins : Std.HashSet LocalRef
 
 def Inliner := (CodegenEnv → TcoExpr → EsExpr) → (CodegenEnv → BlockMode → TcoExpr → Array EsExpr) → CodegenEnv → Qualified Ident → InlineSpine TcoExpr → Option EsExpr
 
@@ -410,7 +410,7 @@ mutual
             codegenCtor env.options env.currentModule env.currentModule ct name tag (vals.map (fun v => codegenExpr inliner env v.snd))
         | .CtorDef ct name tag fields =>
             codegenCtorForType env.options name
-              { constructors := (Std.TreeMap.empty : Std.TreeMap Ident CtorMeta).insert tag { fields := fields, tag := 0 }
+              { constructors := (Std.HashMap.empty : Std.HashMap Ident CtorMeta).insert tag { fields := fields, tag := 0 }
               , size := if ct == .SumType then 2 else 1
               }
         | .LetRec lvl bindings body =>

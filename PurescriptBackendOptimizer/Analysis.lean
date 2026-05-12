@@ -1,6 +1,6 @@
 module
-public import Std.Data.TreeMap
-public import Std.Data.TreeSet
+public import Batteries.Data.HashMap
+public import Std.Data.HashSet
 public import PurescriptBackendOptimizer.CoreFn.Basic
 public import PurescriptBackendOptimizer.Syntax
 public import PurescriptBackendOptimizer.Pair
@@ -39,7 +39,7 @@ instance : Max Capture := maxOfLe
 structure Usage where
   total : Nat
   captured : Capture
-  arities : Std.TreeSet Nat
+  arities : Std.HashSet Nat
   call : Nat
   access : Nat
   «case» : Nat
@@ -90,12 +90,12 @@ instance : Max ResultTerm := maxOfLe
 -- instance : Add ResultTerm where add := max
 
 structure BackendAnalysis where
-  usages : Std.TreeMap Level Usage
+  usages : Std.HashMap Level Usage
   size : Nat
   complexity : Complexity
   args : Array Usage
   rewrite : Bool
-  deps : Std.TreeSet (Qualified Ident)
+  deps : Std.HashSet (Qualified Ident)
   result : ResultTerm
   externs : Bool
   deriving Repr
@@ -122,8 +122,8 @@ instance : Inhabited BackendAnalysis where default := {
   externs := false
 }
 
-def backendAnalysisUsagesMerge (a b : Std.TreeMap Level Usage) : Std.TreeMap Level Usage :=
-  Std.TreeMap.mergeWith (fun _ va vb => va.merge vb) a b
+def backendAnalysisUsagesMerge (a b : Std.HashMap Level Usage) : Std.HashMap Level Usage :=
+  Std.HashMap.mergeWith (fun _ va vb => va.merge vb) a b
 
 def BackendAnalysis.merge (a b : BackendAnalysis) : BackendAnalysis :=
   {
@@ -165,7 +165,7 @@ def withRewrite (a : BackendAnalysis) : BackendAnalysis := { a with rewrite := t
 
 def used (level : Level) : BackendAnalysis :=
   { (default : BackendAnalysis) with
-    usages := (∅ : Std.TreeMap Level Usage).insert level
+    usages := (∅ : Std.HashMap Level Usage).insert level
       { (default : Usage) with total := 1 } }
 
 def accessed (level : Level) (a : BackendAnalysis) : BackendAnalysis :=
@@ -191,7 +191,7 @@ def complex (c : Complexity) (a : BackendAnalysis) : BackendAnalysis :=
   { a with complexity := a.complexity |> max <| c }
 
 def capture (cap : Capture) (a : BackendAnalysis) : BackendAnalysis :=
-  { a with usages := a.usages.map (fun _ u => { u with captured := cap }) }
+  { a with usages := a.usages.fold (fun m k u => m.insert k { u with captured := cap }) ∅ }
 
 def callArity (lvl : Level) (arity : Nat) (a : BackendAnalysis) : BackendAnalysis :=
   { a with usages := a.usages.modify lvl (fun u =>

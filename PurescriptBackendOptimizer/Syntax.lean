@@ -2,8 +2,8 @@ module
 public import PurescriptBackendOptimizer.CoreFn.Basic
 public import PurescriptLanguageCstParser.Types.PType.FromToJson
 public import NonEmpty.String
-import Std.Data.TreeMap
-import Std.Data.TreeSet
+import Std.Data.HashMap
+import Std.Data.HashSet
 import NonEmpty.ArrayUtil
 import NonEmpty.ArrayCorrectByConstruction.Basic
 public import PurescriptBackendOptimizer.Pair

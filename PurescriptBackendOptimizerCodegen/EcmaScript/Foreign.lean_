@@ -4,7 +4,7 @@ import PurescriptBackendOptimizer.Semantics
 import PurescriptBackendOptimizer.Semantics.Foreign
 import PurescriptBackendOptimizer.Syntax
 import PurescriptBackendOptimizer.Utils
-import Std.Data.TreeMap
+import Std.Data.HashMap
 
 namespace PurescriptBackendOptimizer.Codegen.EcmaScript.Foreign
 
@@ -143,8 +143,8 @@ private def foreignObjectMember : ForeignSemantics :=
 private def foreignObjectStUnsafeUnsafeFreeze : ForeignSemantics :=
   (qualified "Foreign.Object.ST.Unsafe" "unsafeFreeze", unsafeSTCoerce)
 
-def esForeignSemantics : Std.TreeMap (Qualified Ident) ForeignEval :=
-  (∅ : Std.TreeMap (Qualified Ident) ForeignEval)
+def esForeignSemantics : Std.HashMap (Qualified Ident) ForeignEval :=
+  (∅ : Std.HashMap (Qualified Ident) ForeignEval)
     |>.insert dataArrayIndexImpl.1 dataArrayIndexImpl.2
     |>.insert dataArrayStUnsafeFreeze.1 dataArrayStUnsafeFreeze.2
     |>.insert dataBoundedTopInt.1 dataBoundedTopInt.2

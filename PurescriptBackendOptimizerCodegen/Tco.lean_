@@ -2,8 +2,8 @@ module
 import PurescriptBackendOptimizer.CoreFn.Basic
 import PurescriptBackendOptimizer.Semantics
 import PurescriptBackendOptimizer.Syntax
-import Std.Data.TreeMap
-import Std.Data.TreeSet
+import Std.Data.HashMap
+import Std.Data.HashSet
 
 namespace PurescriptBackendOptimizer.Codegen.Tco
 
@@ -30,7 +30,7 @@ deriving Repr
 
 structure TcoUsage where
   total : Int
-  arities : Std.TreeSet Int
+  arities : Std.HashSet Int
   call : Int
   readWrite : Int
 deriving Repr
@@ -59,20 +59,20 @@ def hasTcoRole (role : TcoRole) : Bool :=
   role.isLoop || !role.joins.isEmpty
 
 structure TcoAnalysis where
-  usages : Std.TreeMap TcoRef TcoUsage
-  tailCalls : Std.TreeMap TcoRef Int
+  usages : Std.HashMap TcoRef TcoUsage
+  tailCalls : Std.HashMap TcoRef Int
   role : TcoRole
 deriving Repr
 
 instance : Inhabited TcoAnalysis := ⟨{ usages := ∅, tailCalls := ∅, role := noTcoRole }⟩
 
-private def insertWith [Ord α] (m : Std.TreeMap α β) (key : α) (value : β) (f : β → β → β) :
-    Std.TreeMap α β :=
+private def insertWith [Ord α] (m : Std.HashMap α β) (key : α) (value : β) (f : β → β → β) :
+    Std.HashMap α β :=
   match m.get? key with
   | some prev => m.insert key (f prev value)
   | none => m.insert key value
 
-private def unionWith [Ord α] (lhs rhs : Std.TreeMap α β) (f : β → β → β) : Std.TreeMap α β :=
+private def unionWith [Ord α] (lhs rhs : Std.HashMap α β) (f : β → β → β) : Std.HashMap α β :=
   rhs.foldl (init := lhs) fun acc key value => insertWith acc key value f
 
 instance : Append TcoAnalysis where
@@ -129,14 +129,14 @@ def unwindTcoScope (scope : TcoScope) : Option (Ident × List Ident) :=
         if rest.isEmpty then some (tcoIdent, pop) else go (tcoIdent :: pop) rest
   go [] scope
 
-def usedTopLevel (analysis : TcoAnalysis) : Std.TreeSet (Qualified Ident) :=
-  analysis.usages.foldl (init := (∅ : Std.TreeSet (Qualified Ident))) fun acc key _ =>
+def usedTopLevel (analysis : TcoAnalysis) : Std.HashSet (Qualified Ident) :=
+  analysis.usages.foldl (init := (∅ : Std.HashSet (Qualified Ident))) fun acc key _ =>
     match key with
     | .TcoTopLevel qual => acc.insert qual
     | .TcoLocal .. => acc
 
 def tcoCall (ident : TcoRef) (arity : Int) (analysis : TcoAnalysis) : TcoAnalysis :=
-  let usage : TcoUsage := { total := 1, call := 1, arities := (∅ : Std.TreeSet Int).insert arity, readWrite := 0 }
+  let usage : TcoUsage := { total := 1, call := 1, arities := (∅ : Std.HashSet Int).insert arity, readWrite := 0 }
   { analysis with
       usages := insertWith analysis.usages ident usage (· ++ ·)
       tailCalls := analysis.tailCalls.insert ident 1
@@ -214,7 +214,7 @@ def tcoRoleIsLoop (group : Array TcoRefBinding) : Bool :=
   group.all fun binding => isTailCalledIn binding.analysis group
 
 private def nubRefs (refs : Array TcoRef) : Array TcoRef :=
-  (refs.foldl (init := ((∅ : Std.TreeSet TcoRef), #[])) fun (seen, out) ref =>
+  (refs.foldl (init := ((∅ : Std.HashSet TcoRef), #[])) fun (seen, out) ref =>
     if seen.contains ref then
       (seen, out)
     else

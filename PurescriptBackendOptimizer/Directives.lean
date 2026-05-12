@@ -1,6 +1,6 @@
 module
-public import Std.Data.TreeMap
-public import Std.Data.TreeSet
+public import Std.Data.HashMap
+public import Std.Data.HashSet
 public import PurescriptBackendOptimizer.CoreFn.Basic
 public import PurescriptBackendOptimizer.Syntax
 public import PurescriptBackendOptimizer.Pair

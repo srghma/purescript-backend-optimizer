@@ -1,6 +1,6 @@
 module
-public import Std.Data.TreeMap
-public import Std.Data.TreeSet
+public import Std.Data.HashMap
+public import Std.Data.HashSet
 public import PurescriptBackendOptimizer.CoreFn.Basic
 public import PurescriptBackendOptimizer.Syntax
 public import PurescriptBackendOptimizer.Pair
@@ -71,7 +71,7 @@ structure CtorMeta where
 deriving BEq, Repr
 
 structure DataTypeMeta where
-  constructors : Array (Ident × CtorMeta)
+  constructors : Std.HashMap Ident CtorMeta
   size : Int
 deriving BEq, Repr
 
@@ -84,7 +84,6 @@ mutual
   inductive BackendExpr where
     | ExprSyntax (ann : BackendAnalysis) (syn : BackendSyntax BackendExpr)
     | ExprRewrite (ann : BackendAnalysis) (rw : BackendRewrite)
-  deriving BEq, Repr
 
   inductive BackendRewrite where
     | RewriteInline (ident : Option Ident) (level : Level) (value : BackendExpr) (body : BackendExpr)
@@ -93,14 +92,12 @@ mutual
     | RewriteUnpackOp (ident : Option Ident) (level : Level) (op : UnpackOp) (body : BackendExpr)
     | RewriteDistBranchesLet (ident : Option Ident) (level : Level) (branches : Array (Pair BackendExpr)) (value : BackendExpr) (body : BackendExpr)
     | RewriteDistBranchesOp (branches : Array (Pair BackendExpr)) (default : BackendExpr) (op : DistOp)
-  deriving BEq, Repr
 
   inductive UnpackOp where
     | UnpackRecord (props : Array (CoreProp BackendExpr))
     | UnpackUpdate (expression : BackendExpr) (updates : Array (CoreProp BackendExpr))
     | UnpackArray (elements : Array BackendExpr)
     | UnpackData (name : Qualified Ident) (type : ConstructorType) (properName : ProperName) (ident : Ident) (fields : Array (String × BackendExpr))
-  deriving BEq, Repr
 
   inductive DistOp where
     | DistApp (arguments : Array BackendExpr)
@@ -612,11 +609,11 @@ mutual
       match lhs with
       | .NeutLit (.LitRecord props') =>
           let merged := (props' ++ props).foldl
-            (init := (Std.TreeMap.empty : Std.TreeMap String (CoreProp BackendSemantics))) (fun m p => m.insert p.key p)
+            (init := (∅ : Std.HashMap String (CoreProp BackendSemantics))) (fun m p => m.insert p.key p)
           .NeutLit (.LitRecord (merged.toArray.map (·.2)))
       | .NeutUpdate rec props' =>
           let merged := (props' ++ props).foldl
-            (init := (Std.TreeMap.empty : Std.TreeMap String (CoreProp BackendSemantics))) (fun m p => m.insert p.key p)
+            (init := (∅ : Std.HashMap String (CoreProp BackendSemantics))) (fun m p => m.insert p.key p)
           .NeutUpdate rec (merged.toArray.map (·.2))
       | _ => .NeutUpdate lhs props
 

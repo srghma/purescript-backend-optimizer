@@ -12,8 +12,8 @@ open PurescriptBackendOptimizer.CoreFn
 open PurescriptBackendOptimizer.Semantics
 
 private def mergeForeignSemantics
-    (lhs rhs : Std.TreeMap (Qualified Ident) ForeignEval) :
-    Std.TreeMap (Qualified Ident) ForeignEval :=
+    (lhs rhs : Std.HashMap (Qualified Ident) ForeignEval) :
+    Std.HashMap (Qualified Ident) ForeignEval :=
   rhs.foldl (fun acc key value => acc.insert key value) lhs
 
 private structure BuildArgs where

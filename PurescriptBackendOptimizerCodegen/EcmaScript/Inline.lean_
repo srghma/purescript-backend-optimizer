@@ -4,7 +4,7 @@ import PurescriptBackendOptimizer.Codegen.EcmaScript.Syntax
 import PurescriptBackendOptimizer.Codegen.Tco
 import PurescriptBackendOptimizer.CoreFn.Basic
 import PurescriptBackendOptimizer.Syntax
-import Std.Data.TreeMap
+import Std.Data.HashMap
 
 namespace PurescriptBackendOptimizer.Codegen.EcmaScript.Inline
 
@@ -22,7 +22,7 @@ def EsInlineCall :=
   (CodegenEnv → BlockMode → TcoExpr → Array EsExpr) →
   CodegenEnv → Qualified Ident → InlineSpine TcoExpr → Option EsExpr
 
-def EsInlineMap := Std.TreeMap (Qualified Ident) EsInlineCall
+def EsInlineMap := Std.HashMap (Qualified Ident) EsInlineCall
 
 def makeThunk (expr : EsExpr) : EsExpr :=
   esArrowFunction #[] #[build (.EsReturn (some expr))]
@@ -295,7 +295,7 @@ private def record_unsafe_union_unsafeUnionFn : Qualified Ident × EsInlineCall 
   )
 
 def esInlineMap : EsInlineMap :=
-  let m0 : EsInlineMap := Std.TreeMap.empty
+  let m0 : EsInlineMap := Std.HashMap.empty
   let entries : Array (Qualified Ident × EsInlineCall) :=
     #[
       control_monad_st_internal_for,
