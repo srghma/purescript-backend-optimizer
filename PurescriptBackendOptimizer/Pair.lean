@@ -3,7 +3,7 @@ module
 structure Pair (a : Type) where
   fst : a
   snd : a
-deriving BEq, Hashable, Repr
+deriving BEq, Hashable, Repr, Inhabited
 
 namespace Pair
 

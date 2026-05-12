@@ -6,14 +6,21 @@ import PurescriptBackendOptimizer.Semantics
 import PurescriptBackendOptimizer.Syntax
 import Std.Data.HashSet
 import Std.Data.TreeMap
+public import Std.Data.TreeMap
+public import Std.Data.TreeSet
 
 namespace PurescriptBackendOptimizer.Convert
 
-open PurescriptBackendOptimizer.Analysis
-open PurescriptBackendOptimizer.CoreFn
 open PurescriptBackendOptimizer.Directives
-open PurescriptBackendOptimizer.Semantics
+open PurescriptBackendOptimizer.CoreFn
 open PurescriptBackendOptimizer.Syntax
+open PurescriptLanguageCstParser.Types (Ident ModuleName SourcePos)
+open NonEmpty.ArrayUtil
+open NonEmpty.ArrayCorrectByConstruction
+open NonEmpty.String
+open PurescriptBackendOptimizer.Analysis
+open PurescriptBackendOptimizer.Semantics
+open NonEmpty.StringTrimmed
 
 abbrev OptimizationSteps := Array (Qualified Ident × Array BackendExpr)
 
@@ -24,18 +31,18 @@ structure BackendBindingGroup where
 structure BackendModule where
   name : ModuleName
   comments : Array Comment
-  imports : Std.HashSet ModuleName
+  imports : Std.TreeSet ModuleName
   dataTypes : Std.TreeMap ProperName DataTypeMeta
   bindings : Array BackendBindingGroup
-  exports : Std.HashSet Ident
-  reExports : Std.HashSet ReExport
-  foreign : Std.HashSet Ident
+  exports : Std.TreeSet Ident
+  reExports : Std.TreeSet ReExport
+  «foreign» : Std.TreeSet Ident
   implementations : Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl)
   directives : InlineDirectiveMap
 
 structure ConvertEnv where
-  analyzeCustom : Ctx -> BackendSyntax BackendExpr -> Option BackendAnalysis
-  currentLevel : Int
+  analyzeCustom : Ctx → BackendSyntax BackendExpr → Option BackendAnalysis
+  currentLevel : Nat
   currentModule : ModuleName
   dataTypes : Std.TreeMap ProperName DataTypeMeta
   toLevel : Std.TreeMap Ident Level
@@ -44,9 +51,9 @@ structure ConvertEnv where
   optimizationSteps : OptimizationSteps
   directives : InlineDirectiveMap
   foreignSemantics : Std.TreeMap (Qualified Ident) ForeignEval
-  rewriteLimit : Int
-  traceIdents : Std.HashSet (Qualified Ident)
-  traceModules : Std.HashSet ModuleName
+  rewriteLimit : Nat
+  traceIdents : Std.TreeSet (Qualified Ident)
+  traceModules : Std.TreeSet ModuleName
   failOnBinding : Option (ModuleName × String)
   failOnPhase : Option (ModuleName × String)
 
@@ -115,7 +122,7 @@ private def qualifyVar (env : ConvertEnv) (qual : Qualified Ident) : Qualified I
         qual
 
 private def withLocal (env : ConvertEnv) (ident : Ident) : Level × ConvertEnv :=
-  let level : Level := { value := env.currentLevel }
+  let level : Level := Int.ofNat env.currentLevel
   (level, { env with currentLevel := env.currentLevel + 1, toLevel := env.toLevel.insert ident level })
 
 private def freshCaseIdent (env : ConvertEnv) : Ident :=
@@ -209,18 +216,18 @@ private partial def collectExprDeps (bound : Std.TreeSet Level) : BackendExpr �
       | .RewriteDistBranchesOp branches default op =>
           let branchDeps :=
             branches.foldl
-              (fun acc branch => Std.TreeSet.union (Std.TreeSet.union acc (collectExprDeps bound branch.fst)) (collectExprDeps bound branch.snd))
+              (fun acc branch => acc.union (collectExprDeps bound branch.fst) |>.union (collectExprDeps bound branch.snd))
               (collectExprDeps bound default)
           let opDeps :=
             match op with
             | .DistApp arguments
             | .DistUncurriedApp arguments =>
-                arguments.foldl (fun acc arg => Std.TreeSet.union acc (collectExprDeps bound arg)) ∅
+                arguments.foldl (fun acc arg => acc.union (collectExprDeps bound arg)) ∅
             | .DistAccessor _ => ∅
             | .DistPrimOp1 _ => ∅
             | .DistPrimOp2L _ right => collectExprDeps bound right
             | .DistPrimOp2R left _ => collectExprDeps bound left
-          Std.TreeSet.union branchDeps opDeps
+          branchDeps.union opDeps
 
 private partial def collectApps : Expr Ann → Expr Ann × Array (Expr Ann)
   | .ExprApp _ abstraction argument =>
@@ -289,10 +296,10 @@ mutual
             (mkExpr (.Lit (.LitInt elems.size)))))
           let inner :=
             compileBinderList env
-              ((elems.mapIdx fun idx b => (mkExpr (.Accessor scrutinee (.GetIndex (Int.ofNat idx))), b)).toList)
+              ((elems.zipWithIndex.map fun (b, idx) => (mkExpr (.Accessor scrutinee (.GetIndex (Int.ofNat idx))), b)).toList)
               success
               fallback
-          mkExpr (.Branch #[{ fst := cond, snd := inner }] fallback)
+          mkExpr (.Branch (NonEmptyArray.singleton { fst := cond, snd := inner }) fallback)
       | .LitRecord fields =>
           compileBinderList env
             (fields.toList.map fun field => (mkExpr (.Accessor scrutinee (.GetProp field.key)), field.value))
@@ -300,7 +307,7 @@ mutual
             fallback
       | _ =>
           match eqBinderLiteralExpr scrutinee lit with
-          | some cond => mkExpr (.Branch #[{ fst := cond, snd := success env }] fallback)
+          | some cond => mkExpr (.Branch (NonEmptyArray.singleton { fst := cond, snd := success env }) fallback)
           | none => fallback
   | .BinderConstructor ann tyName ctorName args =>
       match ann.meta with
@@ -311,15 +318,15 @@ mutual
       | some (.IsConstructor ctorType _) =>
           let ctorFields := lookupCtorFields env tyName ctorName
           let argPairs :=
-            ((args.zip ctorFields).mapIdx fun idx pair =>
-              (mkExpr (.Accessor scrutinee (.GetCtorField ctorName ctorType tyName.value ctorName.value pair.snd (Int.ofNat idx))), pair.fst)
+            (args.toArr.zip ctorFields |>.zipWithIndex.map fun ((arg, field), idx) =>
+              (mkExpr (.Accessor scrutinee (.GetCtorField ctorName ctorType tyName.value ctorName.value field (Int.ofNat idx))), arg)
             ).toList
           let inner := compileBinderList env argPairs success fallback
           match ctorType with
           | .ProductType => inner
           | .SumType =>
               let cond := mkExpr (.PrimOp (.Op1 (.OpIsTag ctorName) scrutinee))
-              mkExpr (.Branch #[{ fst := cond, snd := inner }] fallback)
+              mkExpr (.Branch (NonEmptyArray.singleton { fst := cond, snd := inner }) fallback)
       | _ => fallback
 
   private partial def compileBinderList (env : ConvertEnv) (pairs : List (BackendExpr × Binder Ann))
@@ -333,13 +340,13 @@ mutual
   guards.foldr (init := fallback) fun g next =>
     match g with
     | .mk pred body =>
-        mkExpr (.Branch #[{ fst := toBackendExpr env pred, snd := toBackendExpr env body }] next)
+        mkExpr (.Branch (NonEmptyArray.singleton { fst := toBackendExpr env pred, snd := toBackendExpr env body }) next)
 
   private partial def compileCaseAlternative (env : ConvertEnv) (scrutinees : Array BackendExpr)
     (alt : CaseAlternative Ann) (fallback : BackendExpr) : BackendExpr :=
   match alt with
   | .mk binders guard =>
-      let pairs := Array.zip scrutinees binders |>.toList
+      let pairs := (scrutinees.zip binders).toList
       match guard with
       | .Unconditional body =>
           compileBinderList env pairs (fun env' => toBackendExpr env' body) fallback
@@ -372,20 +379,30 @@ mutual
         match head with
         | .ExprVar _ { moduleName := some { name := "Partial.Unsafe" }, value := { name := "unsafePartial" } } =>
             match args.toList with
-            | [] => mkExpr (.App (toBackendExpr env head) #[])
+            | [] => toBackendExpr env head
             | fn :: rest =>
-                mkExpr (.App (toBackendExpr env fn) ([mkExpr .PrimUndefined] ++ rest.map (toBackendExpr env)).toArray)
+                let args' := (#[mkExpr .PrimUndefined] ++ rest.toArray.map (toBackendExpr env))
+                match NonEmptyArray.fromArray? args' with
+                | some nea => mkExpr (.App (toBackendExpr env fn) nea)
+                | none => toBackendExpr env fn
         | _ =>
-            mkExpr (.App (toBackendExpr env head) (Array.map (toBackendExpr env) args))
+            let args' := args.map (toBackendExpr env)
+            match NonEmptyArray.fromArray? args' with
+            | some nea => mkExpr (.App (toBackendExpr env head) nea)
+            | none => toBackendExpr env head
     | .ExprLet _ binds body =>
         toBackendLet env binds body
     | .ExprCase _ caseExprs alts =>
         let rec bindCaseExprs (env : ConvertEnv) (exprs : List (Expr Ann)) (scrutinees : Array BackendExpr) : BackendExpr :=
           match exprs with
           | [] =>
-              alts.foldr
-                (fun alt fallback => compileCaseAlternative env scrutinees alt fallback)
-                (mkExpr (.Fail "Failed pattern match"))
+              match NonEmptyArray.fromArray? (alts.map (fun alt => { fst := mkExpr .PrimUndefined, snd := compileCaseAlternative env scrutinees alt (mkExpr (.Fail "Failed pattern match")) })) with
+              | some branches =>
+                  -- This is a bit of a hack, PureScript uses foldr to build nested branches
+                  alts.foldr
+                    (fun alt fallback => compileCaseAlternative env scrutinees alt fallback)
+                    (mkExpr (.Fail "Failed pattern match"))
+              | none => mkExpr (.Fail "Failed pattern match")
           | expr :: rest =>
               letBindAnon env (toBackendExpr env expr) fun lvl env' =>
                 bindCaseExprs env' rest (scrutinees.push (mkExpr (.Local none lvl)))
@@ -402,7 +419,7 @@ mutual
               mkExpr (.Let (some ident) level (toBackendExpr env expr) (go env' tail))
           | .Rec bindings =>
               let idents := bindings.map (fun binding => match binding with | .mk _ ident _ => ident)
-              let baseLevel : Level := { value := env.currentLevel }
+              let baseLevel : Level := Int.ofNat env.currentLevel
               let env' :=
                 { env with
                   currentLevel := env.currentLevel + bindings.size
@@ -416,7 +433,7 @@ mutual
 end
 
 private partial def toBackendBinding (env : ConvertEnv) : Binding Ann → Ident × NeutralExpr
-  | .mk _ ident expr => (ident, toBackendExpr env expr)
+  | .mk _ ident expr => (ident, (freeze (toBackendExpr env expr)).2)
 
 def inferTransitiveDirective (directives : InlineDirectiveMap) (impl : ExternImpl) :
     Option (Std.TreeMap InlineAccessor InlineDirective) :=
@@ -444,7 +461,7 @@ def inferTransitiveDirective (directives : InlineDirectiveMap) (impl : ExternImp
     | _ => none
   fromImpl
 
-def exprImports (currentModule : ModuleName) (expr : BackendExpr) : Std.HashSet ModuleName :=
+def exprImports (currentModule : ModuleName) (expr : BackendExpr) : Std.TreeSet ModuleName :=
   (collectExprDeps ∅ expr).foldl (fun acc dep =>
     match dep.moduleName with
     | some mn =>
@@ -475,7 +492,7 @@ private def traceBindingConvertDone (env : ConvertEnv) (ident : Ident) : Unit :=
 def toBackendBindingGroup (env : ConvertEnv) : Bind Ann → BackendBindingGroup
   | .Rec bindings =>
       let idents := bindings.map (fun binding => match binding with | .mk _ ident _ => ident)
-      let baseLevel : Level := { value := env.currentLevel }
+      let baseLevel : Level := Int.ofNat env.currentLevel
       let env' :=
         { env with
           currentLevel := env.currentLevel + bindings.size
@@ -488,7 +505,7 @@ def toBackendBindingGroup (env : ConvertEnv) : Bind Ann → BackendBindingGroup
               let _ := traceBindingConvertStart env ident
               let converted := toBackendExpr env' expr
               let _ := traceBindingConvertDone env ident
-              (ident, converted))
+              (ident, (freeze converted).2))
       }
   | .NonRec binding =>
       match binding with
@@ -496,7 +513,7 @@ def toBackendBindingGroup (env : ConvertEnv) : Bind Ann → BackendBindingGroup
           let _ := traceBindingConvertStart env ident
           let converted := toBackendExpr env expr
           let _ := traceBindingConvertDone env ident
-          { recursive := false, bindings := #[(ident, converted)] }
+          { recursive := false, bindings := #[(ident, (freeze converted).2)] }
 
 def optimizeTopLevelBinding (env : ConvertEnv)
     (implementations : Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl))
@@ -532,7 +549,7 @@ def optimizeTopLevelBinding (env : ConvertEnv)
     if skipOptimize then
       (#[], expr)
     else
-      optimize traceSteps ctx semEnv qual env.rewriteLimit expr
+      optimize traceSteps ctx semEnv qual env.rewriteLimit (NeutralExpr.toExpr expr)
   let deps := collectExprDeps ∅ optimized
   let _analysis : BackendAnalysis := { (default : BackendAnalysis) with deps := deps }
   let (frozenAnalysis, frozenExpr) := freeze optimized
@@ -644,7 +661,7 @@ def toBackendModule (mod : Module Ann) (env : ConvertEnv) : OptimizationSteps ×
   let _ := checkPhaseProbe env' "afterRawBindings"
   let (optimizedBindings, allImplementations, optimizationSteps) := optimizeModuleBindings env' rawBindings
   let _ := checkPhaseProbe env' "afterOptimizeBindings"
-  let localExports := Std.HashSet.ofArray mod.exports
+  let localExports := mod.exports.foldl (fun acc x => acc.insert x) (∅ : Std.TreeSet Ident)
   let (keptBindings, neededLocals) := filterUsedBindings mod.name mod.exports optimizedBindings
   let _ := checkPhaseProbe env' "afterFilterBindings"
   let implementations :=
@@ -653,7 +670,7 @@ def toBackendModule (mod : Module Ann) (env : ConvertEnv) : OptimizationSteps ×
     ) (∅ : Std.TreeMap (Qualified Ident) (BackendAnalysis × ExternImpl))
   let usedImports :=
     keptBindings.foldl (fun acc group =>
-      group.bindings.foldl (fun inner (_, expr) => Std.HashSet.union inner (exprImports mod.name expr)) acc
+      group.bindings.foldl (fun inner (_, expr) => inner.union (exprImports mod.name (NeutralExpr.toExpr expr))) acc
     ) ∅
   ( optimizationSteps,
     { name := mod.name
@@ -662,8 +679,8 @@ def toBackendModule (mod : Module Ann) (env : ConvertEnv) : OptimizationSteps ×
     , dataTypes
     , bindings := keptBindings
     , exports := localExports
-    , reExports := Std.HashSet.ofArray mod.reExports
-    , foreign := Std.HashSet.ofArray mod.foreign
+    , reExports := mod.reExports.foldl (fun acc x => acc.insert x) ∅
+    , «foreign» := mod.foreign.foldl (fun acc x => acc.insert x) ∅
     , implementations := implementations
     , directives := directives.exports
     } )

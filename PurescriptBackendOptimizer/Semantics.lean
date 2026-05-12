@@ -17,10 +17,10 @@ open NonEmpty.ArrayUtil
 open NonEmpty.ArrayCorrectByConstruction
 open NonEmpty.String
 open PurescriptBackendOptimizer.Analysis
- 
- def beq_BackendAnalysis (a b : BackendAnalysis) : Bool := a == b
 
- def beq_array {α : Type} (f : α → α → Bool) (as bs : Array α) : Bool :=
+def beq_BackendAnalysis (a b : BackendAnalysis) : Bool := a == b
+
+def beq_array (f : α → α → Bool) (as bs : Array α) : Bool :=
   as.size == bs.size && (as.zip bs).all (fun (a, b) => f a b)
 
 inductive EvalRef where
@@ -46,6 +46,25 @@ deriving BEq, Repr
 
 abbrev InlineDirectiveMap := Array (EvalRef × Array (InlineAccessor × InlineDirective))
 
+def InlineDirectiveMap.get? (m : InlineDirectiveMap) (ref : EvalRef) : Option (Array (InlineAccessor × InlineDirective)) :=
+  m.find? (fun x => x.1 == ref) |>.map (·.2)
+
+def InlineDirectiveMap.getD (m : InlineDirectiveMap) (ref : EvalRef) (default : Array (InlineAccessor × InlineDirective)) : Array (InlineAccessor × InlineDirective) :=
+  m.get? ref |>.getD default
+
+def InlineDirectiveMap.insert (m : InlineDirectiveMap) (ref : EvalRef) (accs : Array (InlineAccessor × InlineDirective)) : InlineDirectiveMap :=
+  match m.findIdx? (fun x => x.1 == ref) with
+  | some idx => m.set! idx (ref, accs)
+  | none => m.push (ref, accs)
+
+def InlineAccessorMap.get? (m : Array (InlineAccessor × InlineDirective)) (acc : InlineAccessor) : Option InlineDirective :=
+  m.find? (fun x => x.1 == acc) |>.map (·.2)
+
+def InlineAccessorMap.insert (m : Array (InlineAccessor × InlineDirective)) (acc : InlineAccessor) (dir : InlineDirective) : Array (InlineAccessor × InlineDirective) :=
+  match m.findIdx? (fun x => x.1 == acc) with
+  | some idx => m.set! idx (acc, dir)
+  | none => m.push (acc, dir)
+
 structure CtorMeta where
   fields : Array String
   tag : Int
@@ -65,6 +84,7 @@ mutual
   inductive BackendExpr where
     | ExprSyntax (ann : BackendAnalysis) (syn : BackendSyntax BackendExpr)
     | ExprRewrite (ann : BackendAnalysis) (rw : BackendRewrite)
+  deriving BEq, Repr
 
   inductive BackendRewrite where
     | RewriteInline (ident : Option Ident) (level : Level) (value : BackendExpr) (body : BackendExpr)
@@ -73,12 +93,14 @@ mutual
     | RewriteUnpackOp (ident : Option Ident) (level : Level) (op : UnpackOp) (body : BackendExpr)
     | RewriteDistBranchesLet (ident : Option Ident) (level : Level) (branches : Array (Pair BackendExpr)) (value : BackendExpr) (body : BackendExpr)
     | RewriteDistBranchesOp (branches : Array (Pair BackendExpr)) (default : BackendExpr) (op : DistOp)
+  deriving BEq, Repr
 
   inductive UnpackOp where
     | UnpackRecord (props : Array (CoreProp BackendExpr))
     | UnpackUpdate (expression : BackendExpr) (updates : Array (CoreProp BackendExpr))
     | UnpackArray (elements : Array BackendExpr)
     | UnpackData (name : Qualified Ident) (type : ConstructorType) (properName : ProperName) (ident : Ident) (fields : Array (String × BackendExpr))
+  deriving BEq, Repr
 
   inductive DistOp where
     | DistApp (arguments : Array BackendExpr)
@@ -211,9 +233,9 @@ instance : Repr (LocalBinding BackendSemantics) where reprPrec _ _ := "LocalBind
 instance : BEq ExternImpl where
   beq a b :=
     let beq_expr := beq_BackendExpr
-    let beq_pair (p1 p2 : BackendAnalysis × BackendExpr) : Bool := 
+    let beq_pair (p1 p2 : BackendAnalysis × BackendExpr) : Bool :=
       beq_BackendAnalysis p1.1 p2.1 && beq_expr p1.2 p2.2
-    let beq_coreprop_pair (cp1 cp2 : CoreProp (BackendAnalysis × BackendExpr)) : Bool := 
+    let beq_coreprop_pair (cp1 cp2 : CoreProp (BackendAnalysis × BackendExpr)) : Bool :=
       cp1.key == cp2.key && beq_pair cp1.value cp2.value
     match a, b with
     | .ExternExpr d1 e1, .ExternExpr d2 e2 => d1 == d2 && beq_expr e1 e2
@@ -252,11 +274,7 @@ instance : Inhabited MkFnSem := ⟨.MkFnApplied .NeutPrimUndefined⟩
 instance : Inhabited SemBranchContext := ⟨.DistAccessor (.GetProp "<DEFAULT GetProp NAME>")⟩
 
 instance : Inhabited Ctx where
-  default := {
-    currentLevel := 0,
-    lookupExtern := fun _ _ => none,
-    effect := false
-  }
+  default := { currentLevel := 0, lookupExtern := fun _ _ => none, effect := false }
 
 partial def deref : BackendSemantics → BackendSemantics
   | .SemRef _ _ next => deref (next ())
@@ -329,17 +347,18 @@ def shouldInlineExternLiteral : Literal BackendSemantics → Bool
   | .LitChar _ => true
   | _ => false
 
-def shouldInlineExternReference (_qual : Qualified Ident) (ann : BackendAnalysis) (_expr : BackendExpr) : Bool :=
+def shouldInlineExternReference (ann : BackendAnalysis) : Bool :=
   ann.complexity <= .Deref && ann.size < 16
 
-def shouldInlineExternAccessor (_qual : Qualified Ident) (ann : BackendAnalysis) (_expr : BackendExpr) (_acc : BackendAccessor) : Bool :=
+def shouldInlineExternAccessor (ann : BackendAnalysis) : Bool :=
   ann.complexity <= .Deref && ann.size < 16
 
-def shouldInlineExternApp (_qual : Qualified Ident) (ann : BackendAnalysis) (_expr : BackendExpr) (_args : Array BackendSemantics) : Bool :=
+def shouldInlineExternApp (ann : BackendAnalysis) : Bool :=
   ann.complexity <= .Deref && ann.size < 16
 
 def liftOp1 (op : BackendOperator1) (x : BackendSemantics) : BackendSemantics :=
   BackendSemantics.NeutPrimOp (BackendOperator.Op1 op x)
+
 def liftOp2 (op : BackendOperator2) (x y : BackendSemantics) : BackendSemantics :=
   BackendSemantics.NeutPrimOp (BackendOperator.Op2 op x y)
 
@@ -412,16 +431,14 @@ def isAssocPrimOp : BackendOperator2 → Bool
   | .OpIntBitXor => true
   | _ => false
 
-def isAbs (expr : BackendExpr) : Bool :=
-  match expr with
+def isAbs : BackendExpr → Bool
   | .ExprSyntax _ (.Abs _ _) => true
   | .ExprSyntax _ (.UncurriedAbs _ _) => true
   | .ExprSyntax _ (.UncurriedEffectAbs _ _) => true
   | .ExprSyntax _ (.EffectDefer _) => true
   | _ => false
 
-def isKnownEffect (expr : BackendExpr) : Bool :=
-  match expr with
+def isKnownEffect : BackendExpr → Bool
   | .ExprSyntax _ (.PrimEffect _) => true
   | .ExprSyntax _ (.UncurriedEffectApp _ _) => true
   | .ExprSyntax _ (.EffectBind _ _ _ _) => true
@@ -436,104 +453,141 @@ def isReference : BackendSyntax BackendExpr → Bool
 
 def floatCtx (sem : BackendSemantics) (ctx : SemBranchContext) : Option BackendSemantics :=
   match sem with
-  | .SemLet i v c b ctxs         => some <| .SemLet i v c b (ctxs.push ctx)
-  | .SemLetRec c bs b ctxs       => some <| .SemLetRec c bs b (ctxs.push ctx)
-  | .SemEffectBind i v c b ctxs  => some <| .SemEffectBind i v c b (ctxs.push ctx)
-  | .SemBranch bs d ctxs         => some <| .SemBranch bs d (ctxs.push ctx)
-  | _                            => none
+  | .SemLet i v c b ctxs        => some <| .SemLet i v c b (ctxs.push ctx)
+  | .SemLetRec c bs b ctxs      => some <| .SemLetRec c bs b (ctxs.push ctx)
+  | .SemEffectBind i v c b ctxs => some <| .SemEffectBind i v c b (ctxs.push ctx)
+  | .SemBranch bs d ctxs        => some <| .SemBranch bs d (ctxs.push ctx)
+  | _                           => none
+
+
 
 mutual
+  partial def buildMkFnChain (env0 : Env) (argList : List (Option Ident × Level)) (fnBody : BackendExpr) : MkFnSem :=
+    match argList with
+    | []             => MkFnSem.MkFnApplied (eval env0 fnBody)
+    | [(i, _)]       => MkFnSem.MkFnNext i env0 fnBody
+    | (i, _) :: rest =>
+        MkFnSem.MkFnNext i env0 (BackendExpr.ExprSyntax default
+          (BackendSyntax.UncurriedAbs (rest.toArray.map fun (i2, l) => { ident := i2, level := l }) fnBody))
+
   partial def mkFnFromArgs (env0 : Env) (argList : Array (Option Ident × Level)) (fnBody : BackendExpr) : BackendSemantics :=
-    let rec loop (env' : Env) : List (Option Ident × Level) → MkFnSem
-      | []           => .MkFnApplied (eval env' fnBody) -- Should be unreachable due to shouldUncurryAbs check
-      | [(i, _)]     => .MkFnNext i env' fnBody
-      | (i, _) :: rest =>
-          .MkFnNext i env' (BackendExpr.ExprSyntax default
-            (.UncurriedAbs (rest.toArray.map fun (i2, l) => { ident := i2, level := l }) fnBody))
-    .SemMkFn (loop env0 argList.toList)
+    .SemMkFn (buildMkFnChain env0 argList.toList fnBody)
 
-  partial def mkUncurriedAppRewrite (_env : Env) (hd : BackendSemantics) (n : Nat) : BackendSemantics :=
-    .SemMkFn (.MkFnUncurriedAppRewrite n hd #[])
+  partial def mkUncurriedAppRewrite (hd : BackendSemantics) (n : Nat) : BackendSemantics :=
+    .SemMkFn (MkFnSem.MkFnUncurriedAppRewrite n hd #[])
 
+  -- ---------------------------------------------------------------------------
+  -- Helper: quote a MkFnSem / SemMkEffectFn chain into UncurriedAbs/EffectAbs.
+  -- Shared by the SemMkFn and SemMkEffectFn cases in `quote`.
+  -- ---------------------------------------------------------------------------
+  partial def quoteMkFnChain
+      (wrapSem  : MkFnSem → BackendSemantics)
+      (wrapSyn  : Array LocalRef → BackendExpr → BackendSyntax BackendExpr)
+      (ctx0     : Ctx)
+      (mk       : MkFnSem)
+      (analyze  : Ctx → BackendSyntax BackendExpr → BackendAnalysis) : BackendExpr :=
+    let rec loop ctx' idents sem :=
+      match sem with
+      | .SemMkFn (.MkFnNext ident captured body)
+      | .SemMkEffectFn (.MkFnNext ident captured body) =>
+          let (lvl, ctx'') := nextLevel ctx'
+          loop ctx'' (idents.push ({ ident := ident, level := lvl } : LocalRef))
+            (eval (bindLocal captured (.One (BackendSemantics.NeutLocal ident lvl))) body)
+      | .SemMkFn (.MkFnApplied val)
+      | .SemMkEffectFn (.MkFnApplied val)            => (idents, val)
+      | .SemMkFn (.MkFnNextApply _ sem' _)
+      | .SemMkEffectFn (.MkFnNextApply _ sem' _)     => (idents, sem')
+      | .SemMkFn (.MkFnUncurriedAppRewrite _ hd _ )
+      | .SemMkEffectFn (.MkFnUncurriedAppRewrite _ hd _) => (idents, hd)
+      | val                                          => (idents, val)
+    let (idents, bodySem) := loop ctx0 #[] (wrapSem mk)
+    build ctx0 analyze (wrapSyn idents (quote (purely ctx0) analyze bodySem))
+
+  -- ---------------------------------------------------------------------------
+  -- eval
+  -- ---------------------------------------------------------------------------
   partial def eval (env : Env) (expr : BackendExpr) : BackendSemantics :=
     match expr with
-    | .ExprSyntax _ syn =>
-        match syn with
-        | .Var qual =>
-            match evalExternSpine env qual #[] with
-            | some sem => sem
-            | none => .SemRef qual #[] (fun _ => deref (evalEvalRef env (.EvalExtern qual)))
-        | .Local ident level =>
-            match lookupLocal env level with
-            | some (.One val) => val
-            | some (.Group bindings) =>
-                match ident with
-                | some id =>
-                    match bindings.find? (fun (n, _) => n == id) with
-                    | some (_, val) => val
-                    | none => BackendSemantics.NeutLocal ident level
+    | .ExprSyntax _ syn => evalSyntax env syn
+    | .ExprRewrite _ rw => evalRewrite env rw
+
+  partial def evalSyntax (env : Env) (syn : BackendSyntax BackendExpr) : BackendSemantics :=
+    match syn with
+    | .Var qual =>
+        match evalExternSpine env qual #[] with
+        | some sem => sem
+        | none     => .SemRef qual #[] (fun _ => deref (evalEvalRef env (.EvalExtern qual)))
+    | .Local ident level =>
+        match lookupLocal env level with
+        | some (.One val) => val
+        | some (.Group bindings) =>
+            match ident with
+            | some id =>
+                match bindings.find? (fun (n, _) => n == id) with
+                | some (_, val) => val
                 | none => BackendSemantics.NeutLocal ident level
             | none => BackendSemantics.NeutLocal ident level
-        | .Lit lit => BackendSemantics.NeutLit (lit.map (eval env))
-        | .App hd args => evalApp env (eval env hd) (args.toArr.map (eval env))
-        | .Abs args body => BackendSemantics.SemLam args.head.ident env body
-        | .UncurriedAbs args body =>
-            let rec loopUncurried env' (args' : List LocalRef) :=
-              match args' with
-              | [] => MkFnSem.MkFnApplied (eval env' body)
-              | [arg] => MkFnSem.MkFnNext arg.ident env' body
-              | arg :: rest => MkFnSem.MkFnNext arg.ident env' (BackendExpr.ExprSyntax default (.UncurriedAbs rest.toArray body))
-            BackendSemantics.SemMkFn (loopUncurried env args.toList)
-        | .UncurriedEffectAbs args body =>
-            let rec loopUncurriedEffect env' (args' : List LocalRef) :=
-              match args' with
-              | [] => MkFnSem.MkFnApplied (eval env' body)
-              | [arg] => MkFnSem.MkFnNext arg.ident env' body
-              | arg :: rest => MkFnSem.MkFnNext arg.ident env' (BackendExpr.ExprSyntax default (.UncurriedEffectAbs rest.toArray body))
-            BackendSemantics.SemMkEffectFn (loopUncurriedEffect env args.toList)
-        | .UncurriedApp hd args => evalUncurriedApp env (eval env hd) (args.map (eval env))
-        | .UncurriedEffectApp hd args => evalUncurriedEffectApp env (eval env hd) (args.map (eval env))
-        | .Accessor hd acc => evalAccessor env (eval env hd) acc
-        | .Update hd updates => evalUpdate (eval env hd) (updates.map (fun p => { key := p.key, value := eval env p.value }))
-        | .Let ident level val body =>
-            let valSem := eval env val
-            (floatCtx valSem (.DistLet env ident level body)).getD
-              (.SemLet ident valSem env body #[])
-        | .LetRec _ bindings body =>
-            .SemLetRec env bindings.toArr body #[]
-        | .Branch branches deflt =>
-            evalBranches env (branches.toArr.map fun p => (eval env p.fst, eval env p.snd)) (fun _ => eval env deflt)
-        | .EffectBind ident level val body =>
-            let valSem := eval env val
-            (floatCtx valSem (.DistEffectBind env ident level body)).getD
-              (.SemEffectBind ident valSem env body #[])
-        | .EffectPure val => .SemEffectPure (eval env val)
-        | .EffectDefer body => .SemEffectDefer env body
-        | .PrimOp op => evalPrimOp env (op.map (eval env))
-        | .PrimEffect eff => BackendSemantics.NeutPrimEffect (eff.map (eval env))
-        | .PrimUndefined => BackendSemantics.NeutPrimUndefined
-        | .Fail msg => BackendSemantics.NeutFail msg
-        | .CtorSaturated qual ct proper tag fields => BackendSemantics.NeutData qual ct proper tag (fields.map (fun (n, v) => (n, eval env v)))
-        | .CtorDef ct proper tag fields => BackendSemantics.NeutCtorDef default ct proper tag fields
-    | .ExprRewrite _ rw => evalRewrite env rw
+        | none => BackendSemantics.NeutLocal ident level
+    | .Lit lit => BackendSemantics.NeutLit (lit.map (eval env))
+    | .App hd args => evalApp env (eval env hd) (args.toArr.map (eval env))
+    | .Abs args body => BackendSemantics.SemLam args.head.ident env body
+    | .UncurriedAbs args body =>
+        BackendSemantics.SemMkFn (buildMkFnChain env (args.toList.map (fun r => (r.ident, r.level))) body)
+    | .UncurriedEffectAbs args body =>
+        BackendSemantics.SemMkEffectFn (buildMkFnChain env (args.toList.map (fun r => (r.ident, r.level))) body)
+    | .UncurriedApp hd args => evalUncurriedApp env (eval env hd) (args.map (eval env))
+    | .UncurriedEffectApp hd args => evalUncurriedEffectApp env (eval env hd) (args.map (eval env))
+    | .Accessor hd acc => evalAccessor env (eval env hd) acc
+    | .Update hd updates => evalUpdate (eval env hd) (updates.map (fun p => { key := p.key, value := eval env p.value }))
+    | .Let ident level val body =>
+        let valSem := eval env val
+        (floatCtx valSem (.DistLet env ident level body)).getD
+          (.SemLet ident valSem env body #[])
+    | .LetRec _ bindings body =>
+        .SemLetRec env bindings.toArr body #[]
+    | .Branch branches deflt =>
+        evalBranches (branches.toArr.map fun p => (eval env p.fst, eval env p.snd)) (fun _ => eval env deflt)
+    | .EffectBind ident level val body =>
+        let valSem := eval env val
+        (floatCtx valSem (.DistEffectBind env ident level body)).getD
+          (.SemEffectBind ident valSem env body #[])
+    | .EffectPure val   => .SemEffectPure (eval env val)
+    | .EffectDefer body => .SemEffectDefer env body
+    | .PrimOp op        => evalPrimOp env (op.map (eval env))
+    | .PrimEffect eff   => BackendSemantics.NeutPrimEffect (eff.map (eval env))
+    | .PrimUndefined    => BackendSemantics.NeutPrimUndefined
+    | .Fail msg         => BackendSemantics.NeutFail msg
+    | .CtorSaturated qual ct proper tag fields =>
+        BackendSemantics.NeutData qual ct proper tag (fields.map (fun (n, v) => (n, eval env v)))
+    | .CtorDef ct proper tag fields =>
+        BackendSemantics.NeutCtorDef default ct proper tag fields
 
   partial def evalRewrite (env : Env) : BackendRewrite → BackendSemantics
     | .RewriteInline _ _ val body =>
         eval (bindLocal env (.One (eval env val))) body
-    | .RewriteUncurry ident _ args val body =>
-        let fn := mkFnFromArgs env args val
-        let wrapper := mkUncurriedAppRewrite env fn args.size
+    | .RewriteUncurry _ident _ args val body =>
+        -- _ident is a debug label only; the wrapper is bound as an anonymous One
+        let fn      := mkFnFromArgs env args val
+        let wrapper := mkUncurriedAppRewrite fn args.size
         eval (bindLocal env (.One wrapper)) body
     | .RewriteStop qual => BackendSemantics.NeutStop qual
     | .RewriteUnpackOp _ _ op body =>
         match op with
-        | .UnpackRecord props => eval (bindLocal env (.One (BackendSemantics.NeutLit (Literal.LitRecord (props.map (fun p => { key := p.key, value := eval env p.value })))))) body
-        | .UnpackUpdate hd props => eval (bindLocal env (.One (BackendSemantics.NeutUpdate (eval env hd) (props.map (fun p => { key := p.key, value := eval env p.value })))) ) body
-        | .UnpackArray elements => eval (bindLocal env (.One (BackendSemantics.NeutLit (Literal.LitArray (elements.map (eval env)))))) body
-        | .UnpackData qual ct proper tag fields => eval (bindLocal env (.One (BackendSemantics.NeutData qual ct proper tag (fields.map (fun (n, v) => (n, eval env v)))))) body
+        | .UnpackRecord props =>
+            eval (bindLocal env (.One (BackendSemantics.NeutLit
+              (Literal.LitRecord (props.map (fun p => { key := p.key, value := eval env p.value })))))) body
+        | .UnpackUpdate hd props =>
+            eval (bindLocal env (.One (BackendSemantics.NeutUpdate
+              (eval env hd) (props.map (fun p => { key := p.key, value := eval env p.value }))))) body
+        | .UnpackArray elements =>
+            eval (bindLocal env (.One (BackendSemantics.NeutLit
+              (Literal.LitArray (elements.map (eval env)))))) body
+        | .UnpackData qual ct proper tag fields =>
+            eval (bindLocal env (.One (BackendSemantics.NeutData
+              qual ct proper tag (fields.map (fun (n, v) => (n, eval env v)))))) body
     | .RewriteDistBranchesLet _ _ branches val body =>
         let evalArm sem := eval (bindLocal env (.One sem)) body
-        let branchSem := evalBranches env
+        let branchSem := evalBranches
           (branches.map fun p => (eval env p.fst, eval env p.snd))
           (fun _ => eval env val)
         match branchSem with
@@ -542,25 +596,29 @@ mutual
                        (fun () => evalArm (d ())) ctxs
         | _ => evalArm branchSem
     | .RewriteDistBranchesOp branches deflt op =>
+        let branchSem := BackendSemantics.SemBranch
+          (branches.map fun p => (eval env p.fst, eval env p.snd))
+          (fun _ => eval env deflt) #[]
         match op with
-        | .DistApp args => evalApp env (BackendSemantics.SemBranch (branches.map fun p => (eval env p.fst, eval env p.snd)) (fun _ => eval env deflt) #[]) (args.map (eval env))
-        | .DistUncurriedApp args => evalUncurriedApp env (BackendSemantics.SemBranch (branches.map fun p => (eval env p.fst, eval env p.snd)) (fun _ => eval env deflt) #[]) (args.map (eval env))
-        | .DistAccessor acc => evalAccessor env (BackendSemantics.SemBranch (branches.map fun p => (eval env p.fst, eval env p.snd)) (fun _ => eval env deflt) #[]) acc
-        | .DistPrimOp1 op1 => evalPrimOp env (BackendOperator.Op1 op1 (BackendSemantics.SemBranch (branches.map fun p => (eval env p.fst, eval env p.snd)) (fun _ => eval env deflt) #[]))
-        | .DistPrimOp2L op2 rhs => evalPrimOp env (BackendOperator.Op2 op2 (BackendSemantics.SemBranch (branches.map fun p => (eval env p.fst, eval env p.snd)) (fun _ => eval env deflt) #[]) (eval env rhs))
-        | .DistPrimOp2R lhs op2 => evalPrimOp env (BackendOperator.Op2 op2 (eval env lhs) (BackendSemantics.SemBranch (branches.map fun p => (eval env p.fst, eval env p.snd)) (fun _ => eval env deflt) #[]))
-
+        | .DistApp args         => evalApp env branchSem (args.map (eval env))
+        | .DistUncurriedApp args => evalUncurriedApp env branchSem (args.map (eval env))
+        | .DistAccessor acc     => evalAccessor env branchSem acc
+        | .DistPrimOp1 op1      => evalPrimOp env (BackendOperator.Op1 op1 branchSem)
+        | .DistPrimOp2L op2 rhs => evalPrimOp env (BackendOperator.Op2 op2 branchSem (eval env rhs))
+        | .DistPrimOp2R lhs op2 => evalPrimOp env (BackendOperator.Op2 op2 (eval env lhs) branchSem)
 
   partial def evalUpdate (lhs : BackendSemantics) (props : Array (CoreProp BackendSemantics)) : BackendSemantics :=
     (floatCtx lhs (.DistUpdate props)).getD <|
       match lhs with
-    | .NeutLit (.LitRecord props') =>
-        let merged := (props' ++ props).foldl (init := (Std.TreeMap.empty : Std.TreeMap String (CoreProp BackendSemantics))) (fun m p => m.insert p.key p)
-        .NeutLit (.LitRecord (merged.toArray.map (·.2)))
-    | .NeutUpdate rec props' =>
-        let merged := (props' ++ props).foldl (init := (Std.TreeMap.empty : Std.TreeMap String (CoreProp BackendSemantics))) (fun m p => m.insert p.key p)
-        .NeutUpdate rec (merged.toArray.map (·.2))
-    | _ => .NeutUpdate lhs props
+      | .NeutLit (.LitRecord props') =>
+          let merged := (props' ++ props).foldl
+            (init := (Std.TreeMap.empty : Std.TreeMap String (CoreProp BackendSemantics))) (fun m p => m.insert p.key p)
+          .NeutLit (.LitRecord (merged.toArray.map (·.2)))
+      | .NeutUpdate rec props' =>
+          let merged := (props' ++ props).foldl
+            (init := (Std.TreeMap.empty : Std.TreeMap String (CoreProp BackendSemantics))) (fun m p => m.insert p.key p)
+          .NeutUpdate rec (merged.toArray.map (·.2))
+      | _ => .NeutUpdate lhs props
 
   partial def evalApp (env : Env) (hd : BackendSemantics) (spine : Array BackendSemantics) : BackendSemantics :=
     match spine.toList with
@@ -582,12 +640,14 @@ mutual
 
   partial def applyMkFn (env : Env) (mk : MkFnSem) (arg : BackendSemantics) : BackendSemantics :=
     match mk with
-    | .MkFnApplied val => evalApp env val #[arg]
-    | .MkFnNext ident captured body =>
-        let env' := bindLocal captured (.One arg)
-        eval env' body
+    | .MkFnApplied val =>
+        -- env unused here because MkFnApplied carries its own closure
+        evalApp env val #[arg]
+    | .MkFnNext _ captured body =>
+        eval (bindLocal captured (.One arg)) body
     | .MkFnNextApply n sem captured =>
-        if n == 1 then sem else BackendSemantics.SemMkFn (MkFnSem.MkFnNextApply (n - 1) sem captured)
+        if n == 1 then sem
+        else BackendSemantics.SemMkFn (MkFnSem.MkFnNextApply (n - 1) sem captured)
     | .MkFnUncurriedAppRewrite n hd acc =>
         let acc' := acc.push arg
         if n == 1 then evalUncurriedApp env hd acc'
@@ -595,7 +655,7 @@ mutual
 
   partial def evalUncurriedApp (env : Env) (hd : BackendSemantics) (spine : Array BackendSemantics) : BackendSemantics :=
     match hd with
-    | .SemMkFn mk => evalUncurriedBeta .NeutUncurriedApp .SemMkFn env mk spine
+    | .SemMkFn mk  => evalUncurriedBeta .NeutUncurriedApp .SemMkFn env mk spine
     | .SemRef ref sp next => evalRef env ref sp (ExternSpine.ExternUncurriedApp spine) (next ())
     | _ =>
         (floatCtx hd (.DistUncurriedApp spine)).getD <|
@@ -603,8 +663,22 @@ mutual
           | .NeutFail err => .NeutFail err
           | _ => .NeutUncurriedApp hd spine
 
-  partial def evalUncurriedBeta (neutral : BackendSemantics → Array BackendSemantics → BackendSemantics)
-    (mkSem : MkFnSem → BackendSemantics) (env : Env) (mk : MkFnSem) (spine : Array BackendSemantics) : BackendSemantics :=
+  partial def evalUncurriedEffectApp (env : Env) (hd : BackendSemantics) (spine : Array BackendSemantics) : BackendSemantics :=
+    match hd with
+    | .SemMkEffectFn mk => evalUncurriedBeta .NeutUncurriedEffectApp .SemMkEffectFn env mk spine
+    | _ =>
+        (floatCtx hd (.DistUncurriedApp spine)).getD <|
+          match hd with
+          | .NeutFail err => .NeutFail err
+          | _ => .NeutUncurriedEffectApp hd spine
+
+  -- Shared beta-reduction for both uncurried and uncurried-effect apps.
+  partial def evalUncurriedBeta
+      (neutral : BackendSemantics → Array BackendSemantics → BackendSemantics)
+      (mkSem   : MkFnSem → BackendSemantics)
+      (env     : Env)
+      (mk      : MkFnSem)
+      (spine   : Array BackendSemantics) : BackendSemantics :=
     match spine.toList with
     | [] =>
         match mk with
@@ -613,7 +687,7 @@ mutual
     | arg :: rest =>
         match mk with
         | .MkFnApplied val => neutral val spine
-        | .MkFnNext ident captured body =>
+        | .MkFnNext _ captured body =>
             (floatCtx arg (.DistUncurriedAppL (mkSem mk) rest.toArray)).getD <|
               let env' := bindLocal captured (.One arg)
               evalUncurriedBeta neutral mkSem env' (.MkFnApplied (eval env' body)) rest.toArray
@@ -629,15 +703,6 @@ mutual
             else
               mkSem (.MkFnUncurriedAppRewrite (n - spine.size) hd (acc.append spine))
 
-  partial def evalUncurriedEffectApp (env : Env) (hd : BackendSemantics) (spine : Array BackendSemantics) : BackendSemantics :=
-    match hd with
-    | .SemMkEffectFn mk => evalUncurriedBeta .NeutUncurriedEffectApp .SemMkEffectFn env mk spine
-    | _ =>
-        (floatCtx hd (.DistUncurriedApp spine)).getD <|
-          match hd with
-          | .NeutFail err => .NeutFail err
-          | _ => .NeutUncurriedEffectApp hd spine
-
   partial def evalAccessor (env : Env) (lhs : BackendSemantics) (accessor : BackendAccessor) : BackendSemantics :=
     match deref lhs with
     | .SemRef ref spine next => evalRef env ref spine (ExternSpine.ExternAccessor accessor) (next ())
@@ -646,14 +711,14 @@ mutual
         | .GetProp prop =>
             match props.find? (fun p => p.key == prop) with
             | some p => p.value
-            | none => .NeutAccessor lhs accessor
+            | none   => .NeutAccessor lhs accessor
         | _ => .NeutAccessor lhs accessor
     | .NeutUpdate rec props =>
         match accessor with
         | .GetProp prop =>
             match props.find? (fun p => p.key == prop) with
             | some p => p.value
-            | none => evalAccessor env rec accessor
+            | none   => evalAccessor env rec accessor
         | _ => .NeutAccessor lhs accessor
     | .NeutLit (Literal.LitArray values) =>
         match accessor with
@@ -661,22 +726,22 @@ mutual
             if n < 0 then .NeutAccessor lhs accessor
             else match values[n.toNat]? with
                  | some sem => sem
-                 | none => .NeutAccessor lhs accessor
+                 | none     => .NeutAccessor lhs accessor
         | _ => .NeutAccessor lhs accessor
     | .NeutData _ _ _ _ fields =>
         match accessor with
         | .GetCtorField _ _ _ _ _ idx =>
             match fields[idx.toNat]? with
             | some (_, val) => val
-            | none => .NeutAccessor lhs accessor
+            | none          => .NeutAccessor lhs accessor
         | _ => .NeutAccessor lhs accessor
     | _ =>
         (floatCtx lhs (.DistAccessor accessor)).getD <|
           match lhs with
           | .NeutFail err => .NeutFail err
-          | _ => .NeutAccessor lhs accessor
+          | _             => .NeutAccessor lhs accessor
 
-  partial def evalBranches (env : Env) (branches : Array (BackendSemantics × BackendSemantics)) (deflt : Unit → BackendSemantics) : BackendSemantics :=
+  partial def evalBranches (branches : Array (BackendSemantics × BackendSemantics)) (deflt : Unit → BackendSemantics) : BackendSemantics :=
     let rec go acc remaining :=
       match remaining.toList with
       | [] =>
@@ -684,23 +749,28 @@ mutual
           else .SemBranch acc deflt #[]
       | (cond, body) :: rest =>
           match deref cond with
-          | .NeutLit (.LitBoolean true) =>
+          | .NeutLit (.LitBoolean true)  =>
               if acc.isEmpty then body
               else .SemBranch acc (fun _ => body) #[]
           | .NeutLit (.LitBoolean false) => go acc rest.toArray
-          | .NeutFail err => .NeutFail err
-          | _ => go (acc.push (cond, body)) rest.toArray
+          | .NeutFail err                => .NeutFail err
+          | _                            => go (acc.push (cond, body)) rest.toArray
     go #[] branches
 
   partial def evalPrimOpBase (env : Env) (op : BackendOperator BackendSemantics) : BackendSemantics :=
     match op with
     | .Op1 op1 x =>
         match deref x with
-        | .NeutLit (.LitBoolean bool) => if op1 == .OpBooleanNot then liftBoolean (!bool) else .NeutPrimOp (.Op1 op1 x)
-        | .NeutPrimOp op' => if op1 == .OpBooleanNot then evalPrimOpNot env op' else .NeutPrimOp (.Op1 op1 x)
-        | .NeutLit (.LitArray arr) => if op1 == .OpArrayLength then liftInt arr.size else .NeutPrimOp (.Op1 op1 x)
-        | .NeutLit (.LitInt a) => if op1 == .OpIntNegate then liftInt (-a) else .NeutPrimOp (.Op1 op1 x)
-        | .NeutLit (.LitNumber a) => if op1 == .OpNumberNegate then liftNumber (-a) else .NeutPrimOp (.Op1 op1 x)
+        | .NeutLit (.LitBoolean bool) =>
+            if op1 == .OpBooleanNot then liftBoolean (!bool) else .NeutPrimOp (.Op1 op1 x)
+        | .NeutPrimOp op' =>
+            if op1 == .OpBooleanNot then evalPrimOpNot op' else .NeutPrimOp (.Op1 op1 x)
+        | .NeutLit (.LitArray arr) =>
+            if op1 == .OpArrayLength then liftInt arr.size else .NeutPrimOp (.Op1 op1 x)
+        | .NeutLit (.LitInt a) =>
+            if op1 == .OpIntNegate then liftInt (-a) else .NeutPrimOp (.Op1 op1 x)
+        | .NeutLit (.LitNumber a) =>
+            if op1 == .OpNumberNegate then liftNumber (-a) else .NeutPrimOp (.Op1 op1 x)
         | .SemRef ref spine next => evalRef env ref spine (ExternSpine.ExternPrimOp op1) (next ())
         | .NeutFail err => .NeutFail err
         | _ => .NeutPrimOp (.Op1 op1 x)
@@ -710,8 +780,8 @@ mutual
             match deref x, deref y with
             | .NeutLit (.LitBoolean false), _ => x
             | _, .NeutLit (.LitBoolean false) => y
-            | .NeutLit (.LitBoolean true), _ => y
-            | _, .NeutLit (.LitBoolean true) => x
+            | .NeutLit (.LitBoolean true), _  => y
+            | _, .NeutLit (.LitBoolean true)  => x
             | .NeutFail err, _ => .NeutFail err
             | _, .NeutFail err => .NeutFail err
             | _, _ => .NeutPrimOp (.Op2 op2 x y)
@@ -719,18 +789,23 @@ mutual
             match deref x, deref y with
             | .NeutLit (.LitBoolean false), _ => y
             | _, .NeutLit (.LitBoolean false) => x
-            | .NeutLit (.LitBoolean true), _ => x
-            | _, .NeutLit (.LitBoolean true) => y
+            | .NeutLit (.LitBoolean true), _  => x
+            | _, .NeutLit (.LitBoolean true)  => y
             | .NeutFail err, _ => .NeutFail err
             | _, .NeutFail err => .NeutFail err
             | _, _ => .NeutPrimOp (.Op2 op2 x y)
         | .OpBooleanOrd op' =>
             match deref x, deref y with
-            | .NeutLit (.LitBoolean a), .NeutLit (.LitBoolean b) => liftBoolean (evalPrimOpOrd op' (compareBool a b))
-            | .NeutLit (.LitBoolean true), _ => if op' == .OpEq then y else evalPrimOp env (.Op1 .OpBooleanNot y)
-            | .NeutLit (.LitBoolean false), _ => if op' == .OpEq then evalPrimOp env (.Op1 .OpBooleanNot y) else y
-            | _, .NeutLit (.LitBoolean true) => if op' == .OpEq then x else evalPrimOp env (.Op1 .OpBooleanNot x)
-            | _, .NeutLit (.LitBoolean false) => if op' == .OpEq then evalPrimOp env (.Op1 .OpBooleanNot x) else x
+            | .NeutLit (.LitBoolean a), .NeutLit (.LitBoolean b) =>
+                liftBoolean (evalPrimOpOrd op' (compareBool a b))
+            | .NeutLit (.LitBoolean true), _ =>
+                if op' == .OpEq then y else evalPrimOp env (.Op1 .OpBooleanNot y)
+            | .NeutLit (.LitBoolean false), _ =>
+                if op' == .OpEq then evalPrimOp env (.Op1 .OpBooleanNot y) else y
+            | _, .NeutLit (.LitBoolean true) =>
+                if op' == .OpEq then x else evalPrimOp env (.Op1 .OpBooleanNot x)
+            | _, .NeutLit (.LitBoolean false) =>
+                if op' == .OpEq then evalPrimOp env (.Op1 .OpBooleanNot x) else x
             | _, _ => .NeutPrimOp (.Op2 op2 x y)
         | .OpIntNum op' =>
             match evalPrimOpNumInt op' x y with
@@ -775,7 +850,7 @@ mutual
             | .NeutLit (.LitString a), .NeutLit (.LitString b) => liftString (a ++ b)
             | _, _ => .NeutPrimOp (.Op2 op2 x y)
         | .OpIntBitAnd => .NeutPrimOp (.Op2 op2 x y)
-        | .OpIntBitOr => .NeutPrimOp (.Op2 op2 x y)
+        | .OpIntBitOr  => .NeutPrimOp (.Op2 op2 x y)
         | .OpIntBitXor => .NeutPrimOp (.Op2 op2 x y)
         | .OpArrayIndex =>
             match deref y with
@@ -790,68 +865,52 @@ mutual
     | .Op2 op2 x y =>
         (floatCtx (deref x) (.DistPrimOp2L op2 y)).getD <|
           (floatCtx (deref y) (.DistPrimOp2R x op2)).getD <|
-            if isAssocPrimOp op2 then
-              evalAssocOp env (.inr op2) x y
-            else
-              evalPrimOpBase env op
+            if isAssocPrimOp op2 then evalAssocOp env (.inr op2) x y
+            else evalPrimOpBase env op
 
-  partial def evalPrimOpNot (env : Env) (op : BackendOperator BackendSemantics) : BackendSemantics :=
+  partial def evalPrimOpNot (op : BackendOperator BackendSemantics) : BackendSemantics :=
     match op with
-    | .Op1 .OpBooleanNot x => x
-    | .Op1 op1 x => liftOp1 .OpBooleanNot (liftOp1 op1 x)
-    | .Op2 (.OpIntOrd ord) x y => liftOp2 (.OpIntOrd (primOpOrdNot ord)) x y
-    | .Op2 (.OpNumberOrd ord) x y => liftOp2 (.OpNumberOrd (primOpOrdNot ord)) x y
-    | .Op2 (.OpStringOrd ord) x y => liftOp2 (.OpStringOrd (primOpOrdNot ord)) x y
-    | .Op2 (.OpCharOrd ord) x y => liftOp2 (.OpCharOrd (primOpOrdNot ord)) x y
+    | .Op1 .OpBooleanNot x      => x
+    | .Op1 op1 x                => liftOp1 .OpBooleanNot (liftOp1 op1 x)
+    | .Op2 (.OpIntOrd ord) x y     => liftOp2 (.OpIntOrd (primOpOrdNot ord)) x y
+    | .Op2 (.OpNumberOrd ord) x y  => liftOp2 (.OpNumberOrd (primOpOrdNot ord)) x y
+    | .Op2 (.OpStringOrd ord) x y  => liftOp2 (.OpStringOrd (primOpOrdNot ord)) x y
+    | .Op2 (.OpCharOrd ord) x y    => liftOp2 (.OpCharOrd (primOpOrdNot ord)) x y
     | .Op2 (.OpBooleanOrd ord) x y => liftOp2 (.OpBooleanOrd (primOpOrdNot ord)) x y
-    | .Op2 op2 x y => liftOp1 .OpBooleanNot (liftOp2 op2 x y)
+    | .Op2 op2 x y              => liftOp1 .OpBooleanNot (liftOp2 op2 x y)
 
   partial def evalAssocOp (env : Env) (op : Sum (Qualified Ident) BackendOperator2) (a b : BackendSemantics) : BackendSemantics :=
     match a, b with
     | .SemAssocOp op2 as, .SemAssocOp op3 bs =>
         if op == op2 && op2 == op3 then
-          if as.size > 0 then
-            if bs.size > 0 then
-              let cs := evalAssocOp' env op (as[as.size - 1]!) (bs[0]!)
-              match cs with
-              | BackendSemantics.SemAssocOp op4 ds =>
-                  if op3 == op4 then
-                    BackendSemantics.SemAssocOp op (as.pop ++ ds ++ bs.extract 1 bs.size)
-                  else
-                    BackendSemantics.SemAssocOp op (as.pop.push cs ++ bs.extract 1 bs.size)
-              | _ => BackendSemantics.SemAssocOp op (as.pop.push cs ++ bs.extract 1 bs.size)
-            else BackendSemantics.SemAssocOp op as
+          if as.size > 0 && bs.size > 0 then
+            let cs := evalAssocOp' env op (as[as.size - 1]!) (bs[0]!)
+            match cs with
+            | BackendSemantics.SemAssocOp op4 ds =>
+                if op3 == op4 then BackendSemantics.SemAssocOp op (as.pop ++ ds ++ bs.extract 1 bs.size)
+                else BackendSemantics.SemAssocOp op (as.pop.push cs ++ bs.extract 1 bs.size)
+            | _ => BackendSemantics.SemAssocOp op (as.pop.push cs ++ bs.extract 1 bs.size)
+          else if as.size > 0 then BackendSemantics.SemAssocOp op as
           else BackendSemantics.SemAssocOp op bs
-        else
-          BackendSemantics.SemAssocOp op #[a, b]
+        else BackendSemantics.SemAssocOp op #[a, b]
     | a, .SemAssocOp op2 bs =>
-        if op == op2 then
-          if bs.size > 0 then
-            let a' := evalAssocOp' env op a (bs[0]!)
-            match a' with
-            | BackendSemantics.SemAssocOp op3 cs =>
-                if op2 == op3 then
-                  BackendSemantics.SemAssocOp op (cs ++ bs.extract 1 bs.size)
-                else
-                  BackendSemantics.SemAssocOp op (#[a'] ++ bs.extract 1 bs.size)
-            | _ => BackendSemantics.SemAssocOp op (#[a'] ++ bs.extract 1 bs.size)
-          else BackendSemantics.SemAssocOp op #[a]
-        else
-          BackendSemantics.SemAssocOp op #[a, b]
+        if op == op2 && bs.size > 0 then
+          let a' := evalAssocOp' env op a (bs[0]!)
+          match a' with
+          | BackendSemantics.SemAssocOp op3 cs =>
+              if op2 == op3 then BackendSemantics.SemAssocOp op (cs ++ bs.extract 1 bs.size)
+              else BackendSemantics.SemAssocOp op (#[a'] ++ bs.extract 1 bs.size)
+          | _ => BackendSemantics.SemAssocOp op (#[a'] ++ bs.extract 1 bs.size)
+        else BackendSemantics.SemAssocOp op #[a, b]
     | .SemAssocOp op2 as, b =>
-        if op == op2 then
-          if as.size > 0 then
-            let b' := evalAssocOp' env op (as[as.size - 1]!) b
-            match b' with
-            | BackendSemantics.SemAssocOp op3 cs =>
-                if op2 == op3 then
-                  BackendSemantics.SemAssocOp op (as.pop ++ cs)
-                else
-                  BackendSemantics.SemAssocOp op (as.pop.push b')
-            | _ => BackendSemantics.SemAssocOp op (as.pop.push b')
-          else BackendSemantics.SemAssocOp op #[b]
-        else
-          BackendSemantics.SemAssocOp op #[a, b]
+        if op == op2 && as.size > 0 then
+          let b' := evalAssocOp' env op (as[as.size - 1]!) b
+          match b' with
+          | BackendSemantics.SemAssocOp op3 cs =>
+              if op2 == op3 then BackendSemantics.SemAssocOp op (as.pop ++ cs)
+              else BackendSemantics.SemAssocOp op (as.pop.push b')
+          | _ => BackendSemantics.SemAssocOp op (as.pop.push b')
+        else BackendSemantics.SemAssocOp op #[a, b]
     | a, b =>
         BackendSemantics.SemAssocOp op #[a, b]
 
@@ -860,7 +919,7 @@ mutual
     | .inl qual =>
         match evalExternSpine env qual #[ExternSpine.ExternApp #[a, b]] with
         | some res => res
-        | none => BackendSemantics.SemAssocOp op #[a, b]
+        | none     => BackendSemantics.SemAssocOp op #[a, b]
     | .inr primOp =>
         evalPrimOp env (BackendOperator.Op2 primOp a b)
 
@@ -869,7 +928,7 @@ mutual
     | .EvalExtern qual =>
         match env.implementations.find? (fun (n, _) => n == qual) with
         | some (_, (_, impl)) => evalExternFromImpl env qual impl
-        | none => BackendSemantics.NeutVar qual
+        | none                => BackendSemantics.NeutVar qual
     | .EvalLocal ident level =>
         match lookupLocal env level with
         | some (.One val) => val
@@ -886,7 +945,7 @@ mutual
     let spine' := spine.push nextSpine
     match evalExternSpine env qual spine' with
     | some res => res
-    | none => .SemRef qual spine' (fun _ => next)
+    | none     => .SemRef qual spine' (fun _ => next)
 
   partial def evalExternSpine (env : Env) (qual : Qualified Ident) (spine : Array ExternSpine) : Option BackendSemantics :=
     match env.implementations.find? (fun (n, _) => n == qual) with
@@ -903,21 +962,23 @@ mutual
         | .ExternExpr deps expr =>
             let ref := EvalRef.EvalExtern qual
             match lookupDirective env ref .InlineRef with
-            | .InlineNever => some (.NeutStop qual)
+            | .InlineNever  => some (.NeutStop qual)
             | .InlineAlways => some (eval (envForExternGroup env ref .InlineRef deps) expr)
             | .InlineArity _ => none
             | _ =>
                 match expr with
                 | .ExprSyntax _ (.Lit lit) =>
-                    if shouldInlineExternLiteral (lit.map (eval env)) then some (eval (envForExternGroup env ref .InlineRef deps) expr)
+                    if shouldInlineExternLiteral (lit.map (eval env)) then
+                      some (eval (envForExternGroup env ref .InlineRef deps) expr)
                     else none
                 | _ =>
-                    if shouldInlineExternReference qual ann expr then some (eval (envForExternGroup env ref .InlineRef deps) expr)
+                    if shouldInlineExternReference ann then
+                      some (eval (envForExternGroup env ref .InlineRef deps) expr)
                     else none
         | .ExternDict deps props =>
             let ref := EvalRef.EvalExtern qual
             match lookupDirective env ref .InlineRef with
-            | .InlineNever => some (.NeutStop qual)
+            | .InlineNever  => some (.NeutStop qual)
             | .InlineAlways =>
                 some (.NeutLit (.LitRecord (props.map (fun p =>
                   { key := p.key, value := eval (envForExternGroup env ref (.InlineProp p.key) deps) p.value.snd }))))
@@ -927,7 +988,7 @@ mutual
         match impl with
         | .ExternExpr deps expr =>
             match lookupDirective env ref (.InlineProp prop) with
-            | .InlineNever => some (neutralSpine (.NeutStop qual) spine)
+            | .InlineNever  => some (neutralSpine (.NeutStop qual) spine)
             | .InlineAlways => some (evalAccessor env (eval (envForExternGroup env ref (.InlineProp prop) deps) expr) acc)
             | _ => none
         | .ExternDict deps props =>
@@ -936,11 +997,12 @@ mutual
                 let ann' := p.value.fst
                 let expr' := p.value.snd
                 match lookupDirective env ref (.InlineProp prop) with
-                | .InlineNever => some (neutralSpine (.NeutStop qual) spine)
-                | .InlineAlways => some (eval (envForExternGroup env ref (.InlineProp prop) deps) expr')
+                | .InlineNever   => some (neutralSpine (.NeutStop qual) spine)
+                | .InlineAlways  => some (eval (envForExternGroup env ref (.InlineProp prop) deps) expr')
                 | .InlineArity _ => none
                 | _ =>
-                    if shouldInlineExternAccessor qual ann' expr' acc then some (eval (envForExternGroup env ref (.InlineProp prop) deps) expr')
+                    if shouldInlineExternAccessor ann' then
+                      some (eval (envForExternGroup env ref (.InlineProp prop) deps) expr')
                     else none
             | none => none
         | _ => none
@@ -949,8 +1011,8 @@ mutual
         match impl with
         | .ExternExpr deps expr =>
             match lookupDirective env ref (.InlineProp prop) with
-            | .InlineNever => some (neutralSpine (.NeutStop qual) spine)
-            | .InlineAlways => some (evalApp env (evalAccessor env (eval (envForExternGroup env ref (.InlineProp prop) deps) expr) (.GetProp prop)) args)
+            | .InlineNever   => some (neutralSpine (.NeutStop qual) spine)
+            | .InlineAlways  => some (evalApp env (evalAccessor env (eval (envForExternGroup env ref (.InlineProp prop) deps) expr) (.GetProp prop)) args)
             | .InlineArity n =>
                 if args.size >= n then some (evalApp env (evalAccessor env (eval (envForExternGroup env ref (.InlineProp prop) deps) expr) (.GetProp prop)) args)
                 else none
@@ -961,13 +1023,14 @@ mutual
                 let ann' := p.value.fst
                 let expr' := p.value.snd
                 match lookupDirective env ref (.InlineProp prop) with
-                | .InlineNever => some (neutralSpine (.NeutStop qual) spine)
-                | .InlineAlways => some (evalApp env (eval (envForExternGroup env ref (.InlineProp prop) deps) expr') args)
+                | .InlineNever   => some (neutralSpine (.NeutStop qual) spine)
+                | .InlineAlways  => some (evalApp env (eval (envForExternGroup env ref (.InlineProp prop) deps) expr') args)
                 | .InlineArity n =>
                     if args.size >= n then some (evalApp env (eval (envForExternGroup env ref (.InlineProp prop) deps) expr') args)
                     else none
                 | _ =>
-                    if shouldInlineExternApp qual ann' expr' args then some (evalApp env (eval (envForExternGroup env ref (.InlineProp prop) deps) expr') args)
+                    if shouldInlineExternApp ann' then
+                      some (evalApp env (eval (envForExternGroup env ref (.InlineProp prop) deps) expr') args)
                     else none
             | none => none
         | _ => none
@@ -976,17 +1039,18 @@ mutual
         match impl with
         | .ExternExpr deps expr =>
             match lookupDirective env ref .InlineRef with
-            | .InlineNever => some (neutralSpine (.NeutStop qual) spine)
-            | .InlineAlways => some (evalApp env (eval (envForExternGroup env ref .InlineRef deps) expr) args)
+            | .InlineNever   => some (neutralSpine (.NeutStop qual) spine)
+            | .InlineAlways  => some (evalApp env (eval (envForExternGroup env ref .InlineRef deps) expr) args)
             | .InlineArity n =>
                 if args.size >= n then some (evalApp env (eval (envForExternGroup env ref .InlineRef deps) expr) args)
                 else none
             | _ =>
-                if shouldInlineExternApp qual ann expr args then some (evalApp env (eval (envForExternGroup env ref .InlineRef deps) expr) args)
+                if shouldInlineExternApp ann then
+                  some (evalApp env (eval (envForExternGroup env ref .InlineRef deps) expr) args)
                 else none
         | .ExternCtor _ ct proper ident fieldNames =>
             if args.size == fieldNames.size then
-                some (BackendSemantics.NeutData qual ct proper ident (fieldNames.zip args))
+              some (BackendSemantics.NeutData qual ct proper ident (fieldNames.zip args))
             else none
         | _ => none
     | [ExternSpine.ExternApp args, ExternSpine.ExternAccessor (.GetProp prop)] =>
@@ -994,7 +1058,7 @@ mutual
         match impl with
         | .ExternExpr deps expr =>
             match lookupDirective env ref (.InlineSpineProp prop) with
-            | .InlineNever => some (neutralSpine (.NeutStop qual) spine)
+            | .InlineNever  => some (neutralSpine (.NeutStop qual) spine)
             | .InlineAlways => some (evalAccessor env (evalApp env (eval (envForExternGroup env ref (.InlineSpineProp prop) deps) expr) args) (.GetProp prop))
             | _ => none
         | _ => none
@@ -1003,7 +1067,7 @@ mutual
         match impl with
         | .ExternExpr deps expr =>
             match lookupDirective env ref (.InlineSpineProp prop) with
-            | .InlineNever => some (neutralSpine (.NeutStop qual) spine)
+            | .InlineNever  => some (neutralSpine (.NeutStop qual) spine)
             | .InlineAlways => some (evalApp env (evalAccessor env (evalApp env (eval (envForExternGroup env ref (.InlineSpineProp prop) deps) expr) args) (.GetProp prop)) args2)
             | .InlineArity n =>
                 if args2.size >= n then some (evalApp env (evalAccessor env (evalApp env (eval (envForExternGroup env ref (.InlineSpineProp prop) deps) expr) args) (.GetProp prop)) args2)
@@ -1025,6 +1089,9 @@ mutual
         if fieldNames.isEmpty then .NeutData qual ct proper ident #[]
         else .NeutCtorDef qual ct proper ident fieldNames
 
+  -- ---------------------------------------------------------------------------
+  -- quote  (back-translate BackendSemantics to BackendExpr)
+  -- ---------------------------------------------------------------------------
   partial def quote (ctx : Ctx) (analyze : Ctx → BackendSyntax BackendExpr → BackendAnalysis) (sem : BackendSemantics) : BackendExpr :=
     match sem with
     | .SemLet ident binding captured body ctxs =>
@@ -1034,10 +1101,15 @@ mutual
         build ctx analyze (BackendSyntax.Let ident lvl binding' (applySemBranchContexts ctx analyze ctxs res))
     | .SemLetRec captured bindings body ctxs =>
         let (lvl, ctx') := nextLevel ctx
-        let bindings' := bindings.map fun (ident, expr) => (ident, quote (purely ctx') analyze (eval captured expr))
-        if h : bindings'.size > 0 then
-          let res := quote ctx' analyze (eval (bindLocal captured (.Group (bindings.map fun (ident, _) => (ident, BackendSemantics.NeutLocal (some ident) lvl)))) body)
-          build ctx analyze (BackendSyntax.LetRec lvl (NonEmptyArray.mk (bindings'[0]!) (bindings'.extract 1 bindings'.size)) (applySemBranchContexts ctx analyze ctxs res))
+        let bindings' := bindings.map fun (ident, expr) =>
+          (ident, quote (purely ctx') analyze (eval captured expr))
+        if bindings'.size > 0 then
+          let res := quote ctx' analyze
+            (eval (bindLocal captured (.Group (bindings.map fun (ident, _) =>
+              (ident, BackendSemantics.NeutLocal (some ident) lvl)))) body)
+          build ctx analyze (BackendSyntax.LetRec lvl
+            (NonEmptyArray.mk (bindings'[0]!) (bindings'.extract 1 bindings'.size))
+            (applySemBranchContexts ctx analyze ctxs res))
         else quote ctx analyze .NeutPrimUndefined
     | .SemEffectBind ident binding captured body ctxs =>
         let ctx' := effectfully ctx
@@ -1051,53 +1123,42 @@ mutual
         build ctx analyze (BackendSyntax.EffectDefer (quote (effectfully ctx) analyze (eval captured body)))
     | .SemBranch branches deflt ctxs =>
         let ctx' := purely ctx
-        let branches' := branches.map fun (c, t) => { fst := quote ctx' analyze c, snd := quote ctx analyze t }
+        let branches' := branches.map fun (c, t) =>
+          { fst := quote ctx' analyze c, snd := quote ctx analyze t }
         let deflt' := quote ctx analyze (deflt ())
-        applySemBranchContexts ctx analyze ctxs (branches'.foldr (fun pair acc => buildBranchCond ctx analyze pair acc) deflt')
+        applySemBranchContexts ctx analyze ctxs
+          (branches'.foldr (fun pair acc => buildBranchCond ctx analyze pair acc) deflt')
     | .SemRef name spine _ =>
         quote ctx analyze (neutralSpine (evalEvalRef default (.EvalExtern name)) spine)
     | .SemLam ident captured body =>
         let (lvl, ctx') := nextLevel ctx
-        build ctx analyze (BackendSyntax.Abs (NonEmptyArray.singleton { ident := ident, level := lvl }) (quote (purely ctx') analyze (eval (bindLocal captured (.One (BackendSemantics.NeutLocal ident lvl))) body)))
+        build ctx analyze (BackendSyntax.Abs (NonEmptyArray.singleton { ident := ident, level := lvl })
+          (quote (purely ctx') analyze
+            (eval (bindLocal captured (.One (BackendSemantics.NeutLocal ident lvl))) body)))
     | .SemMkFn mk =>
-        let rec loopQuoteMkFn ctx' idents sem :=
-          match sem with
-          | BackendSemantics.SemMkFn (.MkFnNext ident captured body) =>
-              let (lvl, ctx'') := nextLevel ctx'
-              loopQuoteMkFn ctx'' (idents.push ({ ident := ident, level := lvl } : LocalRef)) (eval (bindLocal captured (.One (BackendSemantics.NeutLocal ident lvl))) body)
-          | BackendSemantics.SemMkFn (.MkFnApplied val) => (idents, val)
-          | BackendSemantics.SemMkFn (.MkFnNextApply _ sem' _) => (idents, sem')
-          | BackendSemantics.SemMkFn (.MkFnUncurriedAppRewrite _ hd _) => (idents, hd)
-          | val => (idents, val)
-        let (idents, bodySem) := loopQuoteMkFn ctx #[] (BackendSemantics.SemMkFn mk)
-        build ctx analyze (BackendSyntax.UncurriedAbs idents (quote (purely ctx) analyze bodySem))
+        quoteMkFnChain .SemMkFn (fun ids b => .UncurriedAbs ids b) ctx mk analyze
     | .SemMkEffectFn mk =>
-        let rec loopQuoteMkEffectFn ctx' idents sem :=
-          match sem with
-          | BackendSemantics.SemMkEffectFn (.MkFnNext ident captured body) =>
-              let (lvl, ctx'') := nextLevel ctx'
-              loopQuoteMkEffectFn ctx'' (idents.push ({ ident := ident, level := lvl } : LocalRef)) (eval (bindLocal captured (.One (BackendSemantics.NeutLocal ident lvl))) body)
-          | BackendSemantics.SemMkEffectFn (.MkFnApplied val) => (idents, val)
-          | BackendSemantics.SemMkEffectFn (.MkFnNextApply _ sem' _) => (idents, sem')
-          | BackendSemantics.SemMkEffectFn (.MkFnUncurriedAppRewrite _ hd _) => (idents, hd)
-          | val => (idents, val)
-        let (idents, bodySem) := loopQuoteMkEffectFn ctx #[] (BackendSemantics.SemMkEffectFn mk)
-        build ctx analyze (BackendSyntax.UncurriedEffectAbs idents (quote (purely ctx) analyze bodySem))
+        quoteMkFnChain .SemMkEffectFn (fun ids b => .UncurriedEffectAbs ids b) ctx mk analyze
     | .SemAssocOp op spine =>
-        if h : spine.size > 0 then
+        if spine.size > 0 then
           let start := quote ctx analyze (spine[0]!)
-          spine.extract 1 spine.size |>.foldl (fun acc b =>
+          (spine.extract 1 spine.size).foldl (fun acc b =>
             match op with
-            | .inl qual => build ctx analyze (BackendSyntax.App acc (NonEmptyArray.singleton (quote ctx analyze b)))
-            | .inr primOp => build ctx analyze (BackendSyntax.PrimOp (BackendOperator.Op2 primOp acc (quote ctx analyze b))))
+            | .inl qual =>
+                build ctx analyze (BackendSyntax.App
+                  (build ctx analyze (BackendSyntax.Var qual))
+                  (NonEmptyArray.mk acc #[quote ctx analyze b]))
+            | .inr primOp =>
+                build ctx analyze (BackendSyntax.PrimOp (BackendOperator.Op2 primOp acc (quote ctx analyze b))))
             start
         else quote ctx analyze BackendSemantics.NeutPrimUndefined
-    | .NeutLocal ident level => build ctx analyze (BackendSyntax.Local ident level)
-    | .NeutVar qual => build ctx analyze (BackendSyntax.Var qual)
-    | .NeutStop qual => buildStop ctx analyze qual
+    | .NeutLocal ident level  => build ctx analyze (BackendSyntax.Local ident level)
+    | .NeutVar qual           => build ctx analyze (BackendSyntax.Var qual)
+    | .NeutStop qual          => buildStop ctx analyze qual
     | .NeutData qual ct proper tag fields =>
-        build ctx analyze (BackendSyntax.CtorSaturated qual ct proper tag (fields.map (fun (n, v) => (n, quote ctx analyze v))))
-    | .NeutCtorDef qual ct proper tag fields =>
+        build ctx analyze (BackendSyntax.CtorSaturated qual ct proper tag
+          (fields.map (fun (n, v) => (n, quote ctx analyze v))))
+    | .NeutCtorDef _ ct proper tag fields =>
         build ctx analyze (BackendSyntax.CtorDef ct proper tag fields)
     | .NeutUncurriedApp hd spine =>
         let ctx' := purely ctx
@@ -1110,23 +1171,32 @@ mutual
         let hd' := quote ctx' analyze hd
         match NonEmptyArray.fromArray? (spine.map (quote ctx' analyze)) with
         | some args => build ctx analyze (BackendSyntax.App hd' args)
-        | none => hd'
-    | .NeutAccessor lhs acc => build ctx analyze (BackendSyntax.Accessor (quote ctx analyze lhs) acc)
-    | .NeutUpdate lhs updates => build ctx analyze (BackendSyntax.Update (quote ctx analyze lhs) (updates.map (fun p => { key := p.key, value := quote ctx analyze p.value })))
-    | .NeutLit lit => build ctx analyze (BackendSyntax.Lit (lit.map (quote ctx analyze)))
-    | .NeutPrimOp op => build ctx analyze (BackendSyntax.PrimOp (op.map (quote ctx analyze)))
-    | .NeutPrimEffect eff => build ctx analyze (BackendSyntax.PrimEffect (eff.map (quote (purely ctx) analyze)))
+        | none      => hd'
+    | .NeutAccessor lhs acc =>
+        build ctx analyze (BackendSyntax.Accessor (quote ctx analyze lhs) acc)
+    | .NeutUpdate lhs updates =>
+        build ctx analyze (BackendSyntax.Update (quote ctx analyze lhs)
+          (updates.map (fun p => { key := p.key, value := quote ctx analyze p.value })))
+    | .NeutLit lit       => build ctx analyze (BackendSyntax.Lit (lit.map (quote ctx analyze)))
+    | .NeutPrimOp op     => build ctx analyze (BackendSyntax.PrimOp (op.map (quote ctx analyze)))
+    | .NeutPrimEffect eff =>
+        build ctx analyze (BackendSyntax.PrimEffect (eff.map (quote (purely ctx) analyze)))
     | .NeutPrimUndefined => build ctx analyze BackendSyntax.PrimUndefined
-    | .NeutFail msg => build ctx analyze (BackendSyntax.Fail msg)
+    | .NeutFail msg      => build ctx analyze (BackendSyntax.Fail msg)
     | .NeutCurriedAppRewrite _ name acc _ =>
         quote ctx analyze (BackendSemantics.NeutApp (BackendSemantics.NeutVar name) acc)
 
+  -- ---------------------------------------------------------------------------
+  -- build  (apply local rewrites and produce BackendExpr)
+  -- ---------------------------------------------------------------------------
   partial def build (ctx : Ctx) (analyze : Ctx → BackendSyntax BackendExpr → BackendAnalysis) (syn : BackendSyntax BackendExpr) : BackendExpr :=
     match syn with
+    -- Flatten nested App/Abs
     | .App (.ExprSyntax _ (.App hd tl1)) tl2 =>
         build ctx analyze (BackendSyntax.App hd (NonEmptyArray.mk tl1.head (tl1.tail ++ tl2.toArr)))
     | .Abs ids1 (.ExprSyntax _ (.Abs ids2 body)) =>
         build ctx analyze (BackendSyntax.Abs (NonEmptyArray.mk ids1.head (ids1.tail ++ ids2.toArr)) body)
+    -- Let-binding optimisations
     | .Let ident level binding body =>
         if shouldInlineLet level binding body then
           rewriteInline ident level binding body
@@ -1138,24 +1208,20 @@ mutual
         else if let some res := shouldDistributeBranches ident level binding body then res
         else if let some res := shouldEtaReduce level binding body then res
         else buildDefault ctx analyze syn
+    -- Branch-distribution into applications / accessors / prim-ops
     | .App (.ExprSyntax ann (.Branch bs deflt)) tl =>
-        if let some res := shouldDistributeBranchApps ann bs.toArr deflt tl then res
-        else buildDefault ctx analyze syn
+        (shouldDistributeBranchApps ann bs.toArr deflt tl).getD (buildDefault ctx analyze syn)
     | .UncurriedApp (.ExprSyntax ann (.Branch bs deflt)) tl =>
-        if let some res := shouldDistributeBranchUncurriedApps ann bs.toArr deflt tl then res
-        else buildDefault ctx analyze syn
+        (shouldDistributeBranchUncurriedApps ann bs.toArr deflt tl).getD (buildDefault ctx analyze syn)
     | .Accessor (.ExprSyntax ann (.Branch bs deflt)) acc =>
-        if let some res := shouldDistributeBranchAccessor ann bs.toArr deflt acc then res
-        else buildDefault ctx analyze syn
+        (shouldDistributeBranchAccessor ann bs.toArr deflt acc).getD (buildDefault ctx analyze syn)
     | .PrimOp (.Op1 op1 (.ExprSyntax ann (.Branch bs deflt))) =>
-        if let some res := shouldDistributeBranchPrimOp1 ann bs.toArr deflt op1 then res
-        else buildDefault ctx analyze syn
+        (shouldDistributeBranchPrimOp1 ann bs.toArr deflt op1).getD (buildDefault ctx analyze syn)
     | .PrimOp (.Op2 op2 (.ExprSyntax ann (.Branch bs deflt)) rhs) =>
-        if let some res := shouldDistributeBranchPrimOp2L ann bs.toArr deflt op2 rhs then res
-        else buildDefault ctx analyze syn
+        (shouldDistributeBranchPrimOp2L ann bs.toArr deflt op2 rhs).getD (buildDefault ctx analyze syn)
     | .PrimOp (.Op2 op2 lhs (.ExprSyntax ann (.Branch bs deflt))) =>
-        if let some res := shouldDistributeBranchPrimOp2R ann bs.toArr deflt lhs op2 then res
-        else buildDefault ctx analyze syn
+        (shouldDistributeBranchPrimOp2R ann bs.toArr deflt lhs op2).getD (buildDefault ctx analyze syn)
+    -- Effect simplifications
     | .EffectBind ident level (.ExprSyntax _ (.EffectPure binding)) body =>
         build ctx analyze (BackendSyntax.EffectDefer (build ctx analyze (BackendSyntax.Let ident level binding body)))
     | .EffectBind ident level (.ExprSyntax _ (.EffectDefer binding)) body =>
@@ -1166,6 +1232,7 @@ mutual
         if level == level2 then binding else buildDefault ctx analyze syn
     | .EffectDefer (.ExprSyntax _ (.EffectDefer body)) =>
         BackendExpr.ExprSyntax (HasAnalysis.analysisOf body) (BackendSyntax.EffectDefer body)
+    -- Double negation
     | .PrimOp (.Op1 .OpBooleanNot (.ExprSyntax _ (.PrimOp (.Op1 .OpBooleanNot expr)))) =>
         expr
     | _ => buildDefault ctx analyze syn
@@ -1177,7 +1244,7 @@ mutual
     BackendExpr.ExprSyntax (analyze ctx syn) syn
 
   partial def buildBranchCond (ctx : Ctx) (analyze : Ctx → BackendSyntax BackendExpr → BackendAnalysis) (pair : Pair BackendExpr) (deflt : BackendExpr) : BackendExpr :=
-    if let some res := simplifyCondIsTag ctx analyze pair deflt then res
+    if let some res := simplifyCondIsTag pair deflt then res
     else if let some res := simplifyCondBoolean ctx analyze pair deflt then res
     else if let some res := simplifyCondLiftAnd ctx analyze pair deflt then res
     else if let some res := simplifyCondRedundantElse ctx analyze pair deflt then res
@@ -1188,9 +1255,12 @@ mutual
       | _ =>
           build ctx analyze (BackendSyntax.Branch (NonEmptyArray.singleton pair) deflt)
 
-  partial def simplifyCondIsTag (ctx : Ctx) (analyze : Ctx → BackendSyntax BackendExpr → BackendAnalysis) (pair : Pair BackendExpr) (deflt : BackendExpr) : Option BackendExpr :=
+  -- No ctx/analyze needed — pure structural check on the expressions.
+  partial def simplifyCondIsTag (pair : Pair BackendExpr) (deflt : BackendExpr) : Option BackendExpr :=
     match pair.fst, pair.snd, deflt with
-    | .ExprSyntax _ (.PrimOp (.Op1 (.OpIsTag tag1) x1)), .ExprSyntax _ (.Lit (.LitBoolean false)), .ExprSyntax _ (.PrimOp (.Op1 (.OpIsTag tag2) x2)) =>
+    | .ExprSyntax _ (.PrimOp (.Op1 (.OpIsTag tag1) x1)),
+      .ExprSyntax _ (.Lit (.LitBoolean false)),
+      .ExprSyntax _ (.PrimOp (.Op1 (.OpIsTag tag2) x2)) =>
         if x1 == x2 && tag1 != tag2 then some deflt else none
     | _, _, _ => none
 
@@ -1215,7 +1285,8 @@ mutual
         if pairs.size == 1 && deflt1 == deflt2 then
           let y := pairs.head.fst
           let z := pairs.head.snd
-          some (buildBranchCond ctx analyze (Pair.mk (build ctx analyze (BackendSyntax.PrimOp (BackendOperator.Op2 .OpBooleanAnd x y))) z) deflt1)
+          some (buildBranchCond ctx analyze
+            (Pair.mk (build ctx analyze (BackendSyntax.PrimOp (BackendOperator.Op2 .OpBooleanAnd x y))) z) deflt1)
         else none
     | _, _, _ => none
 
@@ -1233,43 +1304,57 @@ mutual
   partial def isSimplePredicate : BackendExpr → Bool
     | .ExprSyntax _ syn =>
         match syn with
-        | .Lit _ => true
-        | .Var _ => true
-        | .Local _ _ => true
-        | .PrimOp _ => true
+        | .Lit _ | .Var _ | .Local _ _ | .PrimOp _ => true
         | _ => false
     | _ => false
 
   partial def rewriteInline (ident : Option Ident) (level : Level) (binding : BackendExpr) (body : BackendExpr) : BackendExpr :=
-    let ann := HasAnalysis.analysisOf body
-    BackendExpr.ExprRewrite ann (BackendRewrite.RewriteInline ident level binding body)
+    BackendExpr.ExprRewrite (HasAnalysis.analysisOf body) (BackendRewrite.RewriteInline ident level binding body)
 
   partial def applySemBranchContexts (ctx : Ctx) (analyze : Ctx → BackendSyntax BackendExpr → BackendAnalysis) (ctxs : Array SemBranchContext) (res : BackendExpr) : BackendExpr :=
-    ctxs.foldl (init := res) (fun acc c =>
+    ctxs.foldl (init := res) fun acc c =>
       match c with
       | .DistApp args =>
           match NonEmptyArray.fromArray? (args.map (quote ctx analyze)) with
           | some args' => BackendExpr.ExprSyntax default (BackendSyntax.App acc args')
           | none => acc
-      | .DistUncurriedApp args => BackendExpr.ExprSyntax default (BackendSyntax.UncurriedApp acc (args.map (quote ctx analyze)))
-      | .DistAccessor acc_ => BackendExpr.ExprSyntax default (BackendSyntax.Accessor acc acc_)
-      | .DistPrimOp1 op => BackendExpr.ExprSyntax default (BackendSyntax.PrimOp (BackendOperator.Op1 op acc))
-      | .DistPrimOp2L op rhs => BackendExpr.ExprSyntax default (BackendSyntax.PrimOp (BackendOperator.Op2 op acc (quote ctx analyze rhs)))
-      | .DistPrimOp2R lhs op => BackendExpr.ExprSyntax default (BackendSyntax.PrimOp (BackendOperator.Op2 op (quote ctx analyze lhs) acc))
-      | .DistLet _ ident level body => BackendExpr.ExprSyntax default (BackendSyntax.Let ident level acc body)
-      | .DistEffectBind _ ident level body => BackendExpr.ExprSyntax default (BackendSyntax.EffectBind ident level acc body)
-      | .DistUpdate props => BackendExpr.ExprSyntax default (BackendSyntax.Update acc (props.map (fun p => { key := p.key, value := quote ctx analyze p.value })))
+      | .DistUncurriedApp args =>
+          BackendExpr.ExprSyntax default (BackendSyntax.UncurriedApp acc (args.map (quote ctx analyze)))
+      | .DistAccessor acc_ =>
+          BackendExpr.ExprSyntax default (BackendSyntax.Accessor acc acc_)
+      | .DistPrimOp1 op =>
+          BackendExpr.ExprSyntax default (BackendSyntax.PrimOp (BackendOperator.Op1 op acc))
+      | .DistPrimOp2L op rhs =>
+          BackendExpr.ExprSyntax default (BackendSyntax.PrimOp (BackendOperator.Op2 op acc (quote ctx analyze rhs)))
+      | .DistPrimOp2R lhs op =>
+          BackendExpr.ExprSyntax default (BackendSyntax.PrimOp (BackendOperator.Op2 op (quote ctx analyze lhs) acc))
+      | .DistLet _ ident level body =>
+          BackendExpr.ExprSyntax default (BackendSyntax.Let ident level acc body)
+      | .DistEffectBind _ ident level body =>
+          BackendExpr.ExprSyntax default (BackendSyntax.EffectBind ident level acc body)
+      | .DistUpdate props =>
+          BackendExpr.ExprSyntax default
+            (BackendSyntax.Update acc (props.map (fun p => { key := p.key, value := quote ctx analyze p.value })))
       | .DistAppL hd rest =>
-          let hd' := quote ctx analyze hd
+          let hd'   := quote ctx analyze hd
           let rest' := rest.map (quote ctx analyze)
-          BackendExpr.ExprSyntax default (BackendSyntax.App hd' ((NonEmptyArray.fromArray? (#[acc] ++ rest')).getD (NonEmptyArray.singleton acc)))
+          BackendExpr.ExprSyntax default
+            (BackendSyntax.App hd' ((NonEmptyArray.fromArray? (#[acc] ++ rest')).getD (NonEmptyArray.singleton acc)))
       | .DistUncurriedAppL hd rest =>
-          let hd' := quote ctx analyze hd
+          let hd'   := quote ctx analyze hd
           let rest' := rest.map (quote ctx analyze)
           BackendExpr.ExprSyntax default (BackendSyntax.UncurriedApp hd' (#[acc] ++ rest'))
-      | .MkFnNext _ ident level body => BackendExpr.ExprSyntax default (BackendSyntax.App (BackendExpr.ExprSyntax default (BackendSyntax.Abs (NonEmptyArray.singleton { ident := ident, level := level }) body)) (NonEmptyArray.singleton acc))
-      | .MkUncurriedAppRewrite _ spine => BackendExpr.ExprSyntax default (BackendSyntax.UncurriedApp acc (spine.map (quote ctx analyze))))
+      | .MkFnNext _ ident level body =>
+          BackendExpr.ExprSyntax default
+            (BackendSyntax.App
+              (BackendExpr.ExprSyntax default (BackendSyntax.Abs (NonEmptyArray.singleton { ident := ident, level := level }) body))
+              (NonEmptyArray.singleton acc))
+      | .MkUncurriedAppRewrite _ spine =>
+          BackendExpr.ExprSyntax default (BackendSyntax.UncurriedApp acc (spine.map (quote ctx analyze)))
 
+  -- ---------------------------------------------------------------------------
+  -- Inlining decisions
+  -- ---------------------------------------------------------------------------
   partial def shouldInlineLet (level : Level) (a : BackendExpr) (b : BackendExpr) : Bool :=
     let ann1 := HasAnalysis.analysisOf a
     let ann2 := HasAnalysis.analysisOf b
@@ -1277,8 +1362,8 @@ mutual
     | none => true
     | some usage =>
         let captured := usage.captured
-        let total := usage.total
-        let call := usage.call
+        let total    := usage.total
+        let call     := usage.call
         (ann1.complexity == .Trivial)
           || (captured == .CaptureNone && total == 1)
           || (captured <= .CaptureBranch && ann1.complexity <= .Deref && ann1.size < 5)
@@ -1296,11 +1381,25 @@ mutual
       | .ExprSyntax _ (.Abs args body) =>
           if n == args.size then
             let ann1 := HasAnalysis.analysisOf a
-            let analysis := BackendAnalysis.withResult (resultOf b) (BackendAnalysis.bump (BackendAnalysis.complex .NonTrivial (ann1.merge (BackendAnalysis.bound level ann2))))
-            some (BackendExpr.ExprRewrite (BackendAnalysis.withRewrite analysis) (BackendRewrite.RewriteUncurry ident level (args.toArr.map (fun r => (r.ident, r.level))) body b))
+            let analysis := BackendAnalysis.withResult (resultOf b)
+              (BackendAnalysis.bump (BackendAnalysis.complex .NonTrivial
+                (ann1.merge (BackendAnalysis.bound level ann2))))
+            some (BackendExpr.ExprRewrite (BackendAnalysis.withRewrite analysis)
+              (BackendRewrite.RewriteUncurry ident level (args.toArr.map (fun r => (r.ident, r.level))) body b))
           else none
       | _ => none
     else none
+
+  -- ---------------------------------------------------------------------------
+  -- Unpack helpers — all share the same shape:
+  --   check usage condition → build rewrite analysis → return RewriteUnpackOp
+  -- ---------------------------------------------------------------------------
+  partial def mkUnpackRewrite (ident : Option Ident) (level : Level) (body : BackendExpr)
+      (op : UnpackOp) (fieldAnalyses : Array BackendAnalysis) : BackendExpr :=
+    let bodyBound := BackendAnalysis.complex .NonTrivial (BackendAnalysis.bound level (HasAnalysis.analysisOf body))
+    let analysis  := fieldAnalyses.foldr (fun fa acc => acc.merge fa) bodyBound
+    BackendExpr.ExprRewrite (BackendAnalysis.withRewrite analysis)
+      (BackendRewrite.RewriteUnpackOp ident level op body)
 
   partial def shouldUnpackCtor (ident : Option Ident) (level : Level) (a : BackendExpr) (body : BackendExpr) : Option BackendExpr := do
     let ann2 := HasAnalysis.analysisOf body
@@ -1308,8 +1407,8 @@ mutual
     | .ExprSyntax _ (.CtorSaturated qual ct ty tag fields) =>
         let usage <- ann2.usages.get? level
         if usage.total == usage.access + usage.«case» then
-          let analysis := fields.foldr (init := BackendAnalysis.complex .NonTrivial (BackendAnalysis.bound level ann2)) (fun (_, val) acc => acc.merge (HasAnalysis.analysisOf val))
-          some (BackendExpr.ExprRewrite (BackendAnalysis.withRewrite analysis) (BackendRewrite.RewriteUnpackOp ident level (UnpackOp.UnpackData qual ct ty tag fields) body))
+          some (mkUnpackRewrite ident level body (UnpackOp.UnpackData qual ct ty tag fields)
+            (fields.map (fun (_, v) => HasAnalysis.analysisOf v)))
         else none
     | _ => none
 
@@ -1319,8 +1418,8 @@ mutual
     | .ExprSyntax _ (.Lit (.LitRecord props)) =>
         let usage <- ann2.usages.get? level
         if usage.total == usage.access + usage.update then
-          let analysis := props.foldr (init := BackendAnalysis.complex .NonTrivial (BackendAnalysis.bound level ann2)) (fun p acc => acc.merge (HasAnalysis.analysisOf p.value))
-          some (BackendExpr.ExprRewrite (BackendAnalysis.withRewrite analysis) (BackendRewrite.RewriteUnpackOp ident level (UnpackOp.UnpackRecord props) body))
+          some (mkUnpackRewrite ident level body (UnpackOp.UnpackRecord props)
+            (props.map (fun p => HasAnalysis.analysisOf p.value)))
         else none
     | _ => none
 
@@ -1330,8 +1429,15 @@ mutual
     | .ExprSyntax _ (.Update hd props) =>
         let usage <- ann2.usages.get? level
         if usage.total == usage.access + usage.update then
-          let analysis := BackendAnalysis.updated level ((HasAnalysis.analysisOf hd).merge (props.foldr (init := BackendAnalysis.complex .NonTrivial (BackendAnalysis.bound level ann2)) (fun p acc => acc.merge (HasAnalysis.analysisOf p.value))))
-          some (BackendExpr.ExprRewrite (BackendAnalysis.withRewrite analysis) (BackendRewrite.RewriteUnpackOp ident level (UnpackOp.UnpackUpdate hd (props.map (fun p => { key := p.key, value := p.value }))) body))
+          -- Update also records the hd-variable as accessed
+          let analysis := BackendAnalysis.updated level
+            ((HasAnalysis.analysisOf hd).merge
+              ((props.map (fun p => HasAnalysis.analysisOf p.value)).foldr
+                (fun fa acc => acc.merge fa)
+                (BackendAnalysis.complex .NonTrivial (BackendAnalysis.bound level ann2))))
+          some (BackendExpr.ExprRewrite (BackendAnalysis.withRewrite analysis)
+            (BackendRewrite.RewriteUnpackOp ident level
+              (UnpackOp.UnpackUpdate hd (props.map (fun p => { key := p.key, value := p.value }))) body))
         else none
     | _ => none
 
@@ -1341,8 +1447,8 @@ mutual
     | .ExprSyntax _ (.Lit (.LitArray elements)) =>
         let usage <- ann2.usages.get? level
         if usage.total == usage.access then
-          let analysis := elements.foldr (init := BackendAnalysis.complex .NonTrivial (BackendAnalysis.bound level ann2)) (fun e acc => acc.merge (HasAnalysis.analysisOf e))
-          some (BackendExpr.ExprRewrite (BackendAnalysis.withRewrite analysis) (BackendRewrite.RewriteUnpackOp ident level (UnpackOp.UnpackArray elements) body))
+          some (mkUnpackRewrite ident level body (UnpackOp.UnpackArray elements)
+            (elements.map HasAnalysis.analysisOf))
         else none
     | _ => none
 
@@ -1354,7 +1460,8 @@ mutual
           let usage <- ann2.usages.get? level
           if usage.total == usage.access + usage.«case» then
             let analysis := (HasAnalysis.analysisOf a).merge (BackendAnalysis.bound level ann2)
-            some (BackendExpr.ExprRewrite (BackendAnalysis.withRewrite analysis) (BackendRewrite.RewriteDistBranchesLet ident level branches.toArr deflt body))
+            some (BackendExpr.ExprRewrite (BackendAnalysis.withRewrite analysis)
+              (BackendRewrite.RewriteDistBranchesLet ident level branches.toArr deflt body))
           else none
         else none
     | _ => none
@@ -1362,72 +1469,84 @@ mutual
   partial def shouldEtaReduce (level1 : Level) (binding : BackendExpr) (body : BackendExpr) : Option BackendExpr :=
     match body with
     | .ExprSyntax _ (.Abs args1 (.ExprSyntax _ (.App (.ExprSyntax _ (.Local _ level2)) args2))) =>
-        if level1 == level2 && args1.size == args2.size && (args1.toArr.zip args2.toArr |>.all (fun (r, a) => match a with | .ExprSyntax _ (.Local _ l) => r.level == l | _ => false)) then
-          some binding
+        if level1 == level2 && args1.size == args2.size &&
+           (args1.toArr.zip args2.toArr |>.all fun (r, a) =>
+             match a with | .ExprSyntax _ (.Local _ l) => r.level == l | _ => false)
+        then some binding
         else none
     | _ => none
 
-  partial def shouldDistributeBranchApps (ann : BackendAnalysis) (bs : Array (Pair BackendExpr)) (deflt : BackendExpr) (tl : NonEmptyArray BackendExpr) : Option BackendExpr :=
+  -- ---------------------------------------------------------------------------
+  -- Branch-distribution helpers
+  -- All share: build a RewriteDistBranchesOp with the appropriate DistOp.
+  -- ---------------------------------------------------------------------------
+  partial def mkDistBranchesOp (baseAnn : BackendAnalysis) (bs : Array (Pair BackendExpr))
+      (deflt : BackendExpr) (op : DistOp) (extraAnn : BackendAnalysis) : BackendExpr :=
+    let analysis := BackendAnalysis.withRewrite (BackendAnalysis.bump (baseAnn.merge extraAnn))
+    BackendExpr.ExprRewrite analysis (BackendRewrite.RewriteDistBranchesOp bs deflt op)
+
+  partial def shouldDistributeBranchApps (ann : BackendAnalysis) (bs : Array (Pair BackendExpr))
+      (deflt : BackendExpr) (tl : NonEmptyArray BackendExpr) : Option BackendExpr :=
     if tl.toArr.all (fun e => (HasAnalysis.analysisOf e).complexity <= .Deref) then
-      let analysis := ann.merge (tl.foldMap BackendAnalysis.merge HasAnalysis.analysisOf)
-      some (BackendExpr.ExprRewrite (BackendAnalysis.withRewrite analysis) (BackendRewrite.RewriteDistBranchesOp bs deflt (DistOp.DistApp tl.toArr)))
+      let extra := tl.foldMap BackendAnalysis.merge HasAnalysis.analysisOf
+      some (mkDistBranchesOp ann bs deflt (DistOp.DistApp tl.toArr) extra)
     else none
 
-  partial def shouldDistributeBranchUncurriedApps (ann : BackendAnalysis) (bs : Array (Pair BackendExpr)) (deflt : BackendExpr) (tl : Array BackendExpr) : Option BackendExpr :=
+  partial def shouldDistributeBranchUncurriedApps (ann : BackendAnalysis) (bs : Array (Pair BackendExpr))
+      (deflt : BackendExpr) (tl : Array BackendExpr) : Option BackendExpr :=
     if tl.all (fun e => (HasAnalysis.analysisOf e).complexity <= .Deref) then
-      let analysis := ann.merge (NonEmpty.ArrayUtil.foldMap BackendAnalysis.merge HasAnalysis.analysisOf (default : BackendAnalysis) tl)
-      some (BackendExpr.ExprRewrite (BackendAnalysis.withRewrite analysis) (BackendRewrite.RewriteDistBranchesOp bs deflt (DistOp.DistUncurriedApp tl)))
+      let extra := NonEmpty.ArrayUtil.foldMap BackendAnalysis.merge HasAnalysis.analysisOf (default : BackendAnalysis) tl
+      some (mkDistBranchesOp ann bs deflt (DistOp.DistUncurriedApp tl) extra)
     else none
 
-  partial def shouldDistributeBranchAccessor (ann : BackendAnalysis) (bs : Array (Pair BackendExpr)) (deflt : BackendExpr) (acc : BackendAccessor) : Option BackendExpr :=
-    let analysis := BackendAnalysis.bump ann
-    some (BackendExpr.ExprRewrite (BackendAnalysis.withRewrite analysis) (BackendRewrite.RewriteDistBranchesOp bs deflt (DistOp.DistAccessor acc)))
+  -- Accessor and PrimOp1 always succeed (no guard needed)
+  partial def shouldDistributeBranchAccessor (ann : BackendAnalysis) (bs : Array (Pair BackendExpr))
+      (deflt : BackendExpr) (acc : BackendAccessor) : Option BackendExpr :=
+    some (mkDistBranchesOp ann bs deflt (DistOp.DistAccessor acc) default)
 
-  partial def shouldDistributeBranchPrimOp1 (ann : BackendAnalysis) (bs : Array (Pair BackendExpr)) (deflt : BackendExpr) (op : BackendOperator1) : Option BackendExpr :=
-    let analysis := BackendAnalysis.bump ann
-    some (BackendExpr.ExprRewrite (BackendAnalysis.withRewrite analysis) (BackendRewrite.RewriteDistBranchesOp bs deflt (DistOp.DistPrimOp1 op)))
+  partial def shouldDistributeBranchPrimOp1 (ann : BackendAnalysis) (bs : Array (Pair BackendExpr))
+      (deflt : BackendExpr) (op : BackendOperator1) : Option BackendExpr :=
+    some (mkDistBranchesOp ann bs deflt (DistOp.DistPrimOp1 op) default)
 
-  partial def shouldDistributeBranchPrimOp2L (ann : BackendAnalysis) (bs : Array (Pair BackendExpr)) (deflt : BackendExpr) (op : BackendOperator2) (rhs : BackendExpr) : Option BackendExpr :=
+  partial def shouldDistributeBranchPrimOp2L (ann : BackendAnalysis) (bs : Array (Pair BackendExpr))
+      (deflt : BackendExpr) (op : BackendOperator2) (rhs : BackendExpr) : Option BackendExpr :=
     if (HasAnalysis.analysisOf rhs).complexity <= .Deref then
-      let analysis := BackendAnalysis.bump (ann.merge (HasAnalysis.analysisOf rhs))
-      some (BackendExpr.ExprRewrite (BackendAnalysis.withRewrite analysis) (BackendRewrite.RewriteDistBranchesOp bs deflt (DistOp.DistPrimOp2L op rhs)))
+      some (mkDistBranchesOp ann bs deflt (DistOp.DistPrimOp2L op rhs) (HasAnalysis.analysisOf rhs))
     else none
 
-  partial def shouldDistributeBranchPrimOp2R (ann : BackendAnalysis) (bs : Array (Pair BackendExpr)) (deflt : BackendExpr) (lhs : BackendExpr) (op : BackendOperator2) : Option BackendExpr :=
+  partial def shouldDistributeBranchPrimOp2R (ann : BackendAnalysis) (bs : Array (Pair BackendExpr))
+      (deflt : BackendExpr) (lhs : BackendExpr) (op : BackendOperator2) : Option BackendExpr :=
     if (HasAnalysis.analysisOf lhs).complexity <= .Deref then
-      let analysis := BackendAnalysis.bump (ann.merge (HasAnalysis.analysisOf lhs))
-      some (BackendExpr.ExprRewrite (BackendAnalysis.withRewrite analysis) (BackendRewrite.RewriteDistBranchesOp bs deflt (DistOp.DistPrimOp2R lhs op)))
+      some (mkDistBranchesOp ann bs deflt (DistOp.DistPrimOp2R lhs op) (HasAnalysis.analysisOf lhs))
     else none
 
   partial def neutralSpine (hd : BackendSemantics) (spine : Array ExternSpine) : BackendSemantics :=
     spine.foldl (fun acc s =>
       match s with
-      | .ExternApp args => BackendSemantics.NeutApp acc args
-      | .ExternUncurriedApp args => BackendSemantics.NeutUncurriedApp acc args
-      | .ExternAccessor acc_ => BackendSemantics.NeutAccessor acc acc_
-      | .ExternPrimOp op => BackendSemantics.NeutPrimOp (BackendOperator.Op1 op acc))
+      | .ExternApp args           => BackendSemantics.NeutApp acc args
+      | .ExternUncurriedApp args  => BackendSemantics.NeutUncurriedApp acc args
+      | .ExternAccessor acc_      => BackendSemantics.NeutAccessor acc acc_
+      | .ExternPrimOp op          => BackendSemantics.NeutPrimOp (BackendOperator.Op1 op acc))
       hd
 
-  partial def optimize (traceSteps : Bool) (ctx : Ctx) (analyze : Ctx → BackendSyntax BackendExpr → BackendAnalysis) (env : Env) (qual : Qualified Ident) (initN : Nat) (originalExpr : BackendExpr) : Array BackendExpr × BackendExpr :=
+  partial def optimize (traceSteps : Bool) (ctx : Ctx) (analyze : Ctx → BackendSyntax BackendExpr → BackendAnalysis) (env : Env) (initN : Nat) (originalExpr : BackendExpr) : Array BackendExpr × BackendExpr :=
     let rec go steps n expr1 :=
       if n == 0 then
         (steps.reverse, expr1)
       else
-        let expr2 := quote ctx analyze (eval env expr1)
-        let ann := HasAnalysis.analysisOf expr2
+        let expr2   := quote ctx analyze (eval env expr1)
+        let ann     := HasAnalysis.analysisOf expr2
         let rewrite := ann.rewrite
         let nextSteps := if traceSteps then steps.push expr2 else steps
-        if rewrite then
-          go nextSteps (n - 1) expr2
-        else
-          (nextSteps.reverse, expr2)
+        if rewrite then go nextSteps (n - 1) expr2
+        else (nextSteps.reverse, expr2)
     go (if traceSteps then #[originalExpr] else #[]) initN originalExpr
 end
 
 def analysisFromDirective (ann : BackendAnalysis) : InlineDirective → BackendAnalysis
-  | .InlineAlways => { ann with rewrite := true }
-  | .InlineNever => { ann with complexity := .NonTrivial, size := 1000000 }
-  | .InlineArity n => { ann with args := ann.args.extract 0 n }
-  | .InlineDefault => ann
+  | .InlineAlways    => { ann with rewrite := true }
+  | .InlineNever     => { ann with complexity := .NonTrivial, size := 1000000 }
+  | .InlineArity n   => { ann with args := ann.args.extract 0 n }
+  | .InlineDefault   => ann
 
 end PurescriptBackendOptimizer.Semantics

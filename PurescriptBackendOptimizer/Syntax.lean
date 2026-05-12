@@ -16,12 +16,12 @@ open NonEmpty.ArrayCorrectByConstruction
 open NonEmpty.String
 
 def Level := Int
-deriving BEq, Ord, Hashable, Repr
+deriving BEq, Ord, Hashable, Repr, Inhabited
 
 structure LocalRef where
   ident : Option Ident
   level : Level
-deriving BEq, Ord, Hashable, Repr
+deriving BEq, Ord, Hashable, Repr, Inhabited
 
 
 inductive BackendAccessor
