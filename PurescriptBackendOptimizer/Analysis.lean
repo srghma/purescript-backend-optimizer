@@ -46,6 +46,16 @@ structure Usage where
   update : Nat
   deriving Repr
 
+instance : BEq Usage where
+  beq a b :=
+    a.total == b.total &&
+    a.captured == b.captured &&
+    a.arities.toList == b.arities.toList &&
+    a.call == b.call &&
+    a.access == b.access &&
+    a.«case» == b.«case» &&
+    a.update == b.update
+
 instance : Inhabited Usage where default := {
   total := 0
   captured := default
@@ -89,6 +99,17 @@ structure BackendAnalysis where
   result : ResultTerm
   externs : Bool
   deriving Repr
+
+instance : BEq BackendAnalysis where
+  beq a b :=
+    a.usages.toList == b.usages.toList &&
+    a.size == b.size &&
+    a.complexity == b.complexity &&
+    a.args == b.args &&
+    a.rewrite == b.rewrite &&
+    a.deps.toList == b.deps.toList &&
+    a.result == b.result &&
+    a.externs == b.externs
 
 instance : Inhabited BackendAnalysis where default := {
   usages := ∅

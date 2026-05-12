@@ -15,10 +15,13 @@ open PurescriptLanguageCstParser.Types (Ident ModuleName SourcePos)
 def ProperName := NonEmptyString
 deriving BEq, Ord, Hashable, Repr
 
+instance : Inhabited ProperName where
+  default := nes!"<DEFAULT ProperName>"
+
 structure Qualified (a : Type) where
   moduleName : Option ModuleName
   value : a
-deriving BEq, Ord, Hashable, Repr
+deriving BEq, Ord, Hashable, Repr, Inhabited
 
 namespace Qualified
 
