@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(lake build *)",
+      "mcp__lean-lsp__lean_build"
+    ]
+  }
+}

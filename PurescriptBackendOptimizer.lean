@@ -9,6 +9,7 @@ public import PurescriptBackendOptimizer.Analysis
 public import PurescriptBackendOptimizer.Semantics
 public import PurescriptBackendOptimizer.Directives
 public import PurescriptBackendOptimizer.Convert
+public import PurescriptBackendOptimizer.Builder
 -- public import PurescriptBackendOptimizer.Utils
 -- public import PurescriptBackendOptimizer.CoreFn.Json
 -- public import PurescriptBackendOptimizer.CoreFn.Sort

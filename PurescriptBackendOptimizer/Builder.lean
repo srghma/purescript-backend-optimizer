@@ -39,9 +39,9 @@ private structure BuildState where
   moduleIndex : Nat
 
 private def bindingNames : Bind Ann → Array String
-  | .NonRec (.mk _ ident _) => #[ident.name]
+  | .NonRec (.mk _ ident _) => #[ident.toString]
   | .Rec bindings => bindings.map (fun
-      | .mk _ ident _ => ident.name)
+      | .mk _ ident _ => ident.toString)
 
 private def buildTracedModule [Monad m]
     (options : BuildOptions m)
@@ -65,25 +65,25 @@ private def buildTracedModule [Monad m]
     , failOnBinding := options.failOnBinding
     , failOnPhase := options.failOnPhase
     }
-  options.onTrace s!"[trace-module] start {mod.name.name}"
-  options.onTrace s!"[trace-module] parseDirectiveHeader {mod.name.name}"
+  options.onTrace s!"[trace-module] start {mod.name.toString}"
+  options.onTrace s!"[trace-module] parseDirectiveHeader {mod.name.toString}"
   let directives := parseDirectiveHeader mod.name mod.comments
-  options.onTrace s!"[trace-module] buildDataTypes {mod.name.name}"
+  options.onTrace s!"[trace-module] buildDataTypes {mod.name.toString}"
   let dataTypes := buildDataTypes (extractConstructors mod.decls)
   let env := { envBase with dataTypes }
-  options.onTrace s!"[trace-module] rawBindings:start {mod.name.name}"
+  options.onTrace s!"[trace-module] rawBindings:start {mod.name.toString}"
   let rawBindings ← mod.decls.foldlM (init := #[]) fun acc decl => do
     let names := bindingNames decl
     let label :=
       match names.toList with
       | [] => "<empty>"
       | xs => String.intercalate "," xs
-    options.onTrace s!"[trace-module] binding:start {mod.name.name} {label}"
+    options.onTrace s!"[trace-module] binding:start {mod.name.toString} {label}"
     let group := toBackendBindingGroup env decl
-    options.onTrace s!"[trace-module] binding:done {mod.name.name} {label}"
+    options.onTrace s!"[trace-module] binding:done {mod.name.toString} {label}"
     pure (acc.push group)
-  options.onTrace s!"[trace-module] optimizeModuleBindings:start {mod.name.name}"
-  let allowTransitiveDirectives := env.currentModule.name.startsWith "Snapshot."
+  options.onTrace s!"[trace-module] optimizeModuleBindings:start {mod.name.toString}"
+  let allowTransitiveDirectives := env.currentModule.toString.startsWith "Snapshot."
   let initOptState :
       Array BackendBindingGroup ×
       Std.HashMap (Qualified Ident) (BackendAnalysis × ExternImpl) ×
@@ -95,10 +95,10 @@ private def buildTracedModule [Monad m]
       let (newBindings, newImpls, newStepsAcc, newDirsAcc) ←
         group.bindings.foldlM (init := (#[], implsAcc, stepsAcc, dirsAcc)) fun
             (bindingsAcc, localImplsAcc, localStepsAcc, localDirsAcc) binding => do
-          let label := binding.1.name
-          options.onTrace s!"[trace-module] optimizeBinding:start {mod.name.name} {label}"
+          let label := binding.1.toString
+          options.onTrace s!"[trace-module] optimizeBinding:start {mod.name.toString} {label}"
           let (binding', qual, impl, steps) := optimizeTopLevelBinding env localImplsAcc binding
-          options.onTrace s!"[trace-module] optimizeBinding:done {mod.name.name} {label}"
+          options.onTrace s!"[trace-module] optimizeBinding:done {mod.name.toString} {label}"
           let nextDirs :=
             if allowTransitiveDirectives then
               match inferTransitiveDirective localDirsAcc impl.2 with
@@ -106,26 +106,26 @@ private def buildTracedModule [Monad m]
                   match localDirsAcc.get? (.EvalExtern qual) with
                   | some oldDirs =>
                       localDirsAcc.insert (.EvalExtern qual)
-                        (dirs.foldl (fun acc key value => acc.insert key value) oldDirs)
-                  | none => localDirsAcc.insert (.EvalExtern qual) dirs
+                        (dirs.fold (fun acc key value => acc.push (key, value)) oldDirs)
+                  | none => localDirsAcc.insert (.EvalExtern qual) dirs.toArray
               | none => localDirsAcc
             else
               localDirsAcc
           pure (bindingsAcc.push binding', localImplsAcc.insert qual impl, localStepsAcc ++ steps, nextDirs)
       pure (groupsAcc.push { group with bindings := newBindings }, newImpls, newStepsAcc, newDirsAcc)
-  options.onTrace s!"[trace-module] optimizeModuleBindings:done {mod.name.name}"
-  let localExports := Std.HashSet.ofArray mod.exports
+  options.onTrace s!"[trace-module] optimizeModuleBindings:done {mod.name.toString}"
+  let localExports := mod.exports.foldl (fun acc x => acc.insert x) (∅ : Std.HashSet Ident)
   let (keptBindings, neededLocals) := filterUsedBindings mod.name mod.exports optimizedBindings
-  options.onTrace s!"[trace-module] filterUsedBindings:done {mod.name.name}"
+  options.onTrace s!"[trace-module] filterUsedBindings:done {mod.name.toString}"
   let implementations :=
-    allImplementations.foldl (fun acc qual impl =>
-      if neededLocals.contains qual then acc.insert qual impl else acc
+    allImplementations.foldl (fun acc key value =>
+      if neededLocals.contains key then acc.insert key value else acc
     ) (∅ : Std.HashMap (Qualified Ident) (BackendAnalysis × ExternImpl))
   let usedImports :=
     keptBindings.foldl (fun acc group =>
       group.bindings.foldl (fun inner (_, expr) => Std.HashSet.union inner (exprImports mod.name expr)) acc
-    ) ∅
-  options.onTrace s!"[trace-module] finish {mod.name.name}"
+    ) (∅ : Std.HashSet ModuleName)
+  options.onTrace s!"[trace-module] finish {mod.name.toString}"
   pure
     ( optimizationSteps,
       { name := mod.name
@@ -134,8 +134,8 @@ private def buildTracedModule [Monad m]
       , dataTypes
       , bindings := keptBindings
       , exports := localExports
-      , reExports := Std.HashSet.ofArray mod.reExports
-      , foreign := Std.HashSet.ofArray mod.foreign
+      , reExports := mod.reExports.foldl (fun acc x => acc.insert x) (∅ : Std.HashSet ReExport)
+      , foreign := mod.foreign.foldl (fun acc x => acc.insert x) (∅ : Std.HashSet Ident)
       , implementations := implementations
       , directives := directives.exports
       } )
